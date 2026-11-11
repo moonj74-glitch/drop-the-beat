@@ -1,0 +1,83 @@
+# Drop the Beat — local test build (0.2.0-test)
+
+**First screen: the beat machine** (`#/`), hosted by DJ Penny (fictional). It has six live drum pads (tap, click, Enter/Space, or keys 1–6), a 16-step loop grid with an editable starter groove, Play, Stop, Tempo, Undo and Clear.
+- The page never plays sound on load. The first pad or Play tap turns audio on.
+- The starter groove stays in memory until the first edit. That edit saves it once to the library and records it as the machine's beat (`ext.machine.creation`), so repeat visits create no duplicates.
+- A beat that has grown beyond 16 steps is never flattened. The machine offers the full editor instead.
+- Lessons and the map moved to `#/map` ("Learn"). The Learn screen opens with a drawn town map of the six lesson places along one road: open places are lit and can be tapped, finished ones wear a star, locked ones are dimmed with a padlock, and "You are here" marks the next lesson. The lesson cards below carry the same links in text, so the map is a picture for pointer users and adds no tab stops.
+- Also on the beat machine:
+  - a courtyard stage (original SVG art) whose speakers, lights, crowd, sign and floor react only to notes the engine actually schedules, at the moment they sound
+  - ready-made grooves, loaded as one undoable edit: Starter, Boom bap, Four on the floor, Half-time, Clave, Funk, Trap (half-time), Dembow, Shuffle (swung hats, which also sets swing to 66%) and an empty grid. They are named only by style; no history is claimed for them.
+  - a swing control
+  - Export WAV and Share link
+  - DJ Penny's challenge levels: 24 optional challenges across Level 1 Warm-up, Level 2 Groove builder and Level 3 Producer
+    - Each is checked live and counts only when an edit meets it.
+    - Met challenges are remembered in `ext.machine.met`. Meeting 6 in a level unlocks the next.
+    - They never affect the lessons.
+  - the Space bar plays and stops the loop (unless focus is on a control)
+  - the look of a hardware drum machine ("DROP-16"): a name plate with a power light, a green LCD (BPM, step meter, current step), rubber pads, and step keys in colour bands of four with an LED each and printed step numbers. A light runs across the keys as the loop plays. On phones each instrument becomes a 4×4 pad of keys. Lessons, Free Create and the Studio use the same keys.
+  - the crowd panel (`js/core/vibe.js`): the crowd reacts to what the beat actually contains. It names features (steady kick, four on the floor, backbeat, driving or off-beat hats, syncopation, bass locked to the kick, swing, percussion) and shows a 0–100 energy meter. After each edit DJ Penny says what changed and why it matters, and suggests one next idea. The stage crowd jumps higher on the kick as energy rises. After an edit, "Hear before" and "Hear now" play the beat as it was and as it is, so you can compare the change by ear. "Perform it for the crowd" plays the loop twice; at the end the crowd responds (a few claps, applause, big cheer or encore) to what was actually played, and the best show is remembered (`ext.machine.bestShow`) so there is a reason to change something and perform again. Free Create's 16-step beat view has the same crowd panel (`js/ui/crowd.js`) with before/now listening. "Show me" beside the next idea adds that idea's missing hits to the beat as one edit, which Undo takes back. In the Studio, the song desk's Drums editor has the crowd too: it hears the section being edited, and Knobs does the talking. This is a response to the pattern, not a grade: a wall of every step on every lane lowers the energy.
+  - a dismissable first-visit quick-start tip
+  - DJ Penny on the stage bobs on each kick and leans on each clap (still with reduced motion)
+- On phones (760 px wide or less) the header links fold into a "☰ Menu" button, in Drop the Beat and the Studio alike; it closes after a link, on Escape and on any page change. On the beat machine the pads and the loop grid come first, then the crowd and the challenges.
+- How to play (`#/help`, linked in every footer, including the Studio): a plain guide to every part of the app.
+- Elsewhere:
+  - The same stage appears in Groove Match activities and the festival show.
+  - Lessons show a step-progress row and a completion toast. The map and lesson headers have illustrated icons, and the library shows a thumbnail of each beat.
+- Offline: `sw.js` is network first. After one visit, the game opens without a connection; whenever the server answers, its files are used. Add `?nosw` to the URL to skip it.
+
+**The Studio** (`studio.html`) is a separate module, built at Jason's request on 2026-11-01. It looks like Drop the Beat but does a different job: it writes whole songs instead of beat loops. Knobs, the fictional studio robot from Studio Time, hosts it.
+- **New song:** choose a mood (Chill, Bouncy, Sunny, Dreamy) and a length (16 or 32 bars). Knobs writes drums, bass, chords and a melody in sections (intro, verse, chorus, bridge, outro). Every note uses the shared editors' rows, chords and grids, so all of it can be changed.
+- **Song desk:**
+  - a timeline of sections with a live playhead; select, repeat, move, add (copy, same or empty pattern) and remove sections, and give a shared section its own copy of the pattern
+  - a section editor for drums, bass, chords and melody, with Knobs' helpers: chord progressions, a bass line from the chords, and melody suggestions (each a single undoable edit)
+  - channel strips with level, pan, mute, solo, sound and meters
+  - a control-room scene that reacts only to notes that actually play
+  - Export WAV and Share link
+- **Studio sessions:** eight optional jobs: wide mix, drum fill, walking bass, drop it out, big finish, lead up front, find the swing, radio length. Each counts only when an edit makes it pass. Songs Knobs writes never pass one by themselves. Met sessions are kept in `ext.studio.met`.
+- **Bring in a beat:** a copy of any Drop the Beat creation becomes a new song; the beat is unchanged.
+- **Saves:** one workspace and one save system with Drop the Beat. Songs are ordinary creations tagged `ext.studio` and also appear in the Drop the Beat library ("Open in the Studio"). Links between the two pages flush pending saves first. If saving cannot be confirmed, you're asked before leaving; nothing is claimed as saved.
+- **No microphone, no recording.** Share links opened in the Studio go to Drop the Beat's shared view.
+
+All mentors now have original cartoon portraits (appearance only; no biographies). Lesson cards show each fictional host.
+
+One connected game: six lessons (39 steps), three historical stops, Free Create, a library, WAV export and share links, all on one engine, creation model and progression system. Recording, microphone and the Recording Booth are **held** and not part of this build. Nothing has been published.
+
+## Play it (double-click version)
+
+`dist/drop-the-beat/` is the whole app, Drop the Beat and the Studio, as plain files. Open the folder and double-click `index.html`; no server and no internet are needed. `START HERE.txt` in that folder says the same in plain words. The folder can also be put on any static web host as it is.
+
+It is built from the source in `js/` by `npm run build` (`tools/build-standalone.mjs`). That step bundles each page's modules into one classic script (`app.js`, `studio.js`), because browsers won't load ES modules from a file:// page. It needs esbuild, a build-time tool that is never shipped: `ESBUILD=/path/to/esbuild npm run build`. `tests/browser/standalone.test.mjs` opens the built folder over file:// and checks play, save, reload and the Studio link. It is skipped if the build hasn't been made.
+
+## Run it
+
+```sh
+node tools/serve.mjs 8080          # http://localhost:8080/  and  http://localhost:8080/sub/path/
+                                   # the Studio: http://localhost:8080/studio.html
+```
+
+Any static HTTP server works, at the root or at a subpath, because all URLs are relative. `file://` is not supported because ES modules need HTTP. There are no runtime dependencies and no CDN.
+
+## Test it
+
+```sh
+node --test tests/unit/*.test.mjs                                          # pure modules + storage (Node 22)
+node --test --test-timeout=1800000 --test-concurrency=1 tests/browser/*.test.mjs   # Playwright + Chromium
+node tests/fixtures/make-fixtures.mjs                                      # regenerate the limits fixture
+```
+
+`tests/browser/campaign.test.mjs` plays all 39 steps and the Chicago stop through the real UI. It takes about 3 minutes.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `js/core/` | Pure modules: schema validation, strict JSON, model ops, **the** timeline generator, scoring, gates, completion, save codes, limits |
+| `js/storage/` | localStorage adapter, Web Locks single-writer election, the commit/reconcile store |
+| `js/audio/` | Engine (unlock, lookahead scheduler, transport), **the** graph/voice factory, voices, WAV export |
+| `js/ui/` | DOM helpers, editors, lesson blocks, views, router, shell |
+| `js/content/` | Curriculum ids, lesson content, claim-to-source register |
+| `js/studio/` | The Studio module: song writer, sessions (pure), control room, shell, router and views |
+| `docs/` | `AUDIO.md` (tuning, protection), `LIMITS.md`, `SOURCES.md` (verification status), `STORAGE.md` |
+
+Device checks that still need a real iPhone are listed in `docs/DEVICE-CHECKLIST.md`.
