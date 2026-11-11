@@ -535,3 +535,20 @@ test('new grooves load as one undoable edit; Shuffle also sets its swing', async
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });
+
+test('a groove without its own swing resets swing to 50%, so Shuffle never leaks (Vibe DTBv50 repair)', async () => {
+  const { ctx, page, w } = await fresh();
+  await page.selectOption('[data-action="machine-groove"]', 'shuffle');
+  assert.equal(await page.inputValue('[data-action="machine-swing"]'), '66');
+  for (const id of ['starter', 'boombap', 'house', 'empty']) {
+    await page.selectOption('[data-action="machine-groove"]', id);
+    assert.equal(await page.inputValue('[data-action="machine-swing"]'), '50', `swing after ${id}`);
+  }
+  await page.click('[data-action="machine-undo"]');
+  assert.equal(await page.inputValue('[data-action="machine-swing"]'), '50', 'undo of a non-swing groove keeps 50');
+  await page.selectOption('[data-action="machine-groove"]', 'shuffle');
+  await page.click('[data-action="machine-undo"]');
+  assert.equal(await page.inputValue('[data-action="machine-swing"]'), '50', 'undo of Shuffle brings back the earlier swing');
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});

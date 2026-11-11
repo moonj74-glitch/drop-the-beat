@@ -237,7 +237,7 @@ export function machineView(main) {
     const ok = doc.apply((c) => {
       let n = withPattern(c, c.main, (p) => ({ ...p, events: events.map((e) => ({ ...e })) }));
       n = setTempo(n, g.spec.tempo);
-      if (g.spec.swing) n = setSwing(n, g.spec.swing);
+      n = setSwing(n, g.spec.swing || 50); // every groove sets its own swing, so Shuffle's 66% never leaks into the next one
       if (g.spec.perc) n = setTrack(n, 'perc', { sound: g.spec.perc });
       return n;
     });
