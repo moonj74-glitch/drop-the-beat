@@ -6488,7 +6488,8 @@
     { id: "funk", label: "Funk", spec: { tempo: 100, lanes: { kick: [1, 3, 8, 11], snare: [5, 10, 13], hatC: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] } } },
     { id: "trap", label: "Trap (half-time)", spec: { tempo: 140, lanes: { kick: [1, 8, 11, 15], snare: [9], hatC: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], hatO: [7] } } },
     { id: "dembow", label: "Dembow", spec: { tempo: 96, lanes: { kick: [1, 5, 9, 13], snare: [4, 7, 12, 15], hatC: E82 } } },
-    { id: "shuffle", label: "Shuffle (swung hats)", spec: { tempo: 92, swing: 66, lanes: { kick: [1, 9, 11], snare: [5, 13], hatC: E82 } } },
+    { id: "shuffle", label: "Shuffle (swung hats)", spec: { tempo: 92, swing: 66, lanes: { kick: [1, 9, 11], snare: [5, 13], hatC: E16 } } },
+    // hats on every step, so swing has even steps to delay
     { id: "onedrop", label: "One drop", spec: { tempo: 76, lanes: { kick: [9], snare: [9], hatC: E82 } } },
     { id: "techno", label: "Techno", spec: { tempo: 130, lanes: { kick: [1, 5, 9, 13], hatC: E16, hatO: [3, 7, 11, 15] } } },
     { id: "disco", label: "Disco", spec: { tempo: 116, lanes: { kick: [1, 5, 9, 13], snare: [5, 13], hatC: E82, hatO: [3, 7, 11, 15] } } },

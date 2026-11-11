@@ -574,3 +574,67 @@ test('One drop, Techno, Disco, Afrobeat and Surprise me load real grooves (Vibe 
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });
+
+// DTBv59: Shuffle's 66% swing must be audible. Swing delays only the even one-based steps
+// (isSwungTick), so the preset now has closed hats on all 16 steps. Checked through the real
+// groove select and the real buildTimeline, over two loops.
+test('Shuffle: hats on all 16 steps; at 66% exactly the eight even-step hats are delayed, by 0.32 of a sixteenth', async () => {
+  const { ctx, page, w } = await fresh();
+  await page.selectOption('[data-action="machine-groove"]', 'shuffle');
+  const r = await page.evaluate(() => {
+    const { app, timeline, model } = window.__dtb;
+    const c = app.ws.creations.find((x) => x.id === app.ws.ext.machine.creation);
+    const pick = (tl) => ({ musicEnd: tl.musicEnd, events: tl.events.map((e) => ({ track: e.track, t: e.t, dur: e.dur, vel: e.vel, sound: e.sound })) });
+    return {
+      tempo: c.tempo, swing: c.swing,
+      pattern: model.getPattern(c, c.main).events.map((e) => ({ track: e.track, on: e.on, gate: e.gate, vel: e.vel })),
+      at66: pick(timeline.buildTimeline(c, { loops: 2 })),
+      at50: pick(timeline.buildTimeline(model.setSwing(c, 50), { loops: 2 })),
+    };
+  });
+  const eps = 1e-9;
+  const d = 60 / (92 * 4);
+  assert.equal(r.tempo, 92);
+  assert.equal(r.swing, 66);
+  const steps = (track) => r.pattern.filter((e) => e.track === track).map((e) => e.on / 24 + 1).sort((a, b) => a - b);
+  assert.deepEqual(steps('kick'), [1, 9, 11]);
+  assert.deepEqual(steps('snare'), [5, 13]);
+  assert.deepEqual(steps('hatC'), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  assert.equal(r.pattern.length, 21, '3 kicks + 2 snares + 16 closed hats');
+  for (const e of r.pattern) { assert.equal(e.gate, 24); assert.equal(e.vel, 100); }
+  for (const [label, tl, late] of [['66%', r.at66, 0.32 * d], ['50%', r.at50, 0]]) {
+    assert.equal(tl.events.length, 42, `${label}: 21 events per loop, two loops`);
+    assert.ok(Math.abs(tl.musicEnd - 2 * (60 / 23)) < eps, `${label}: two bars of music last 2 × 60/23 s`);
+    const expected = [];
+    for (let loop = 0; loop < 2; loop++) for (const e of r.pattern) {
+      const s = e.on / 24 + 1;
+      expected.push({ track: e.track, t: loop * 16 * d + (s - 1) * d + (s % 2 === 0 ? late : 0) });
+    }
+    const order = (a, b) => a.t - b.t || a.track.localeCompare(b.track);
+    const got = [...tl.events].sort(order);
+    expected.sort(order);
+    got.forEach((e, i) => {
+      assert.equal(e.track, expected[i].track, `${label} event ${i} track`);
+      assert.ok(Math.abs(e.t - expected[i].t) < eps, `${label} event ${i} (${e.track}) at ${e.t}, expected ${expected[i].t}`);
+      assert.ok(Math.abs(e.dur - d) < eps, `${label} event ${i} length`);
+      assert.ok(Math.abs(e.vel - 100 / 127) < eps, `${label} event ${i} velocity`);
+    });
+    const delayed = got.filter((e) => Math.abs(e.t / d - Math.round(e.t / d)) > 1e-6);
+    assert.equal(delayed.length, late ? 16 : 0, `${label}: eight delayed events per loop`);
+    assert.ok(delayed.every((e) => e.track === 'hatC'), `${label}: only hats are delayed`);
+    const hats = got.filter((e) => e.track === 'hatC').map((e) => e.t);
+    hats.push(tl.musicEnd); // step 16 → the next loop's step 1
+    for (let i = 1; i < hats.length; i++) {
+      const want = late ? (i % 2 ? 1.32 * d : 0.68 * d) : d;
+      assert.ok(Math.abs(hats[i] - hats[i - 1] - want) < eps, `${label}: hat interval ${i} is ${hats[i] - hats[i - 1]}, expected ${want}`);
+    }
+  }
+  const lateHat = r.at66.events.filter((e) => e.track === 'hatC')[1].t - r.at50.events.filter((e) => e.track === 'hatC')[1].t;
+  assert.ok(Math.abs(lateHat - 6 / 115) < eps, `step-2 hat is ${lateHat} s later at 66% than at 50% (6/115 s)`);
+  // the same sound is used by every hat; tempo and swing were set by the one groove edit
+  assert.equal(new Set(r.at66.events.filter((e) => e.track === 'hatC').map((e) => e.sound)).size, 1);
+  await page.click('[data-action="machine-undo"]');
+  assert.notEqual(await page.inputValue('[data-action="machine-swing"]'), '66', 'Undo takes the Shuffle edit back');
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});

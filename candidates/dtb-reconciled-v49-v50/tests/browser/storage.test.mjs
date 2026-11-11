@@ -323,3 +323,82 @@ test('UNKNOWN + a conflicting commit → "Use the stored version" (confirmed) ad
   await p.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();
   await ctx.close();
 });
+
+// DTBv59: the corrected Shuffle preset survives save, reopen, backup export and fresh-profile
+// import; a bad import changes nothing; a Shuffle saved before the correction keeps its own
+// 13 notes (the preset change never migrates saved songs).
+import { readFileSync } from 'node:fs';
+const PRE_REPAIR = JSON.parse(readFileSync(new URL('../fixtures/pre-repair-shuffle-v58.json', import.meta.url), 'utf8'));
+const shuffleState = (p) => p.evaluate(() => window.__dtb.app.ws.creations.filter((c) => c.tempo === 92 && c.swing === 66)
+  .map((c) => ({ tempo: c.tempo, swing: c.swing, events: c.patterns[0].events.map((e) => `${e.track}@${e.on / 24 + 1}:${e.gate}:${e.vel}`).sort() })));
+
+test('corrected Shuffle: save, close and reopen, backup export, fresh-profile import, bad import, and an older Shuffle save left as it was', async () => {
+  const ctx = await browser.newContext();
+  let p = await ctx.newPage();
+  await open(p, `${srv.base}?test=1`);
+  await p.selectOption('[data-action="machine-groove"]', 'shuffle');
+  await p.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();
+  const saved = await shuffleState(p);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].events.length, 21);
+  assert.equal(saved[0].events.filter((e) => e.startsWith('hatC@')).length, 16);
+  await p.close();
+  p = await ctx.newPage();
+  await open(p, `${srv.base}?test=1`);
+  assert.deepEqual(await shuffleState(p), saved, 'closed and reopened: same notes, tempo and swing');
+  await go(p, '#/data');
+  await p.click('[data-action="show-code"]');
+  const code = await p.locator('[data-export-code]').inputValue();
+  await ctx.close();
+
+  const fresh2 = await browser.newContext();
+  const q = await fresh2.newPage();
+  await open(q, `${srv.base}?test=1`);
+  await go(q, '#/data');
+  await q.locator('[data-import-code]').fill(code);
+  await q.click('[data-action="preview-import"]');
+  await q.click('[data-action="import-add"]');
+  await q.locator('.note.ok').first().waitFor();
+  assert.deepEqual(await shuffleState(q), saved, 'fresh profile: imported Shuffle matches');
+  await q.waitForFunction(() => window.__dtb.app.save.status === 'saved');
+  await q.reload();
+  await q.waitForSelector('html[data-ready="true"]');
+  assert.deepEqual(await shuffleState(q), saved, 'fresh profile after reload');
+  const before = await q.evaluate(() => JSON.stringify(window.__dtb.app.ws));
+  await go(q, '#/data');
+  await q.locator('[data-import-code]').fill('DTB1:W.AAAA.00000000');
+  await q.click('[data-action="preview-import"]');
+  await q.locator('[data-import-error]').waitFor();
+  assert.equal(await q.evaluate(() => JSON.stringify(window.__dtb.app.ws)), before, 'invalid import left everything intact');
+  await fresh2.close();
+
+  const oldCtx = await browser.newContext();
+  const o = await oldCtx.newPage();
+  await open(o, `${srv.base}?test=1`);
+  await o.evaluate((s) => localStorage.setItem('drop-the-beat.save.v1', s), PRE_REPAIR.storage);
+  await o.reload();
+  await o.waitForSelector('html[data-ready="true"]');
+  const old = await shuffleState(o);
+  assert.equal(old.length, 1);
+  assert.equal(old[0].events.length, 13, 'older Shuffle keeps its 13 notes after loading');
+  assert.deepEqual(old[0].events.filter((e) => e.startsWith('hatC@')).map((e) => e.split(':')[0]).sort(), PRE_REPAIR.creation.events.filter((e) => e.startsWith('hatC@')).sort());
+  await o.waitForTimeout(800);
+  assert.equal(await o.evaluate(() => localStorage.getItem('drop-the-beat.save.v1')), PRE_REPAIR.storage, 'stored older save not rewritten by loading');
+  await oldCtx.close();
+
+  const impCtx = await browser.newContext();
+  const m = await impCtx.newPage();
+  await open(m, `${srv.base}?test=1`);
+  await go(m, '#/data');
+  await m.locator('[data-import-code]').fill(PRE_REPAIR.code);
+  await m.click('[data-action="preview-import"]');
+  await m.click('[data-action="import-add"]');
+  await m.locator('.note.ok').first().waitFor();
+  await m.waitForFunction(() => window.__dtb.app.save.status === 'saved');
+  await m.reload();
+  await m.waitForSelector('html[data-ready="true"]');
+  const imp = await shuffleState(m);
+  assert.equal(imp.length, 1);
+  assert.equal(imp[0].events.length, 13, 'older Shuffle code imports with its own 13 notes');
+  await impCtx.close();
+});

@@ -47,9 +47,31 @@ Unchanged:
 - App version 0.2.0-test.
 - Save format, lessons, Studio, recording and microphone.
 
-## Open item (not changed here)
+## Open item found in the v58 candidate (local commit 30e5bbc)
 
-Shuffle sets swing to 66%, but every one of its hits is on an odd step, and swing moves only even steps (`isSwungTick`).
-- In a player-path check, its 13 notes were scheduled with 0 swing delays.
-- So Shuffle plays straight.
-- Fixing it means choosing new Shuffle steps. Neither DTBv49 nor the Vibe partial specifies them, so that choice is left to GPT and Jason.
+Shuffle set swing to 66%, but every one of its hits was on an odd step, and swing moves only even steps (`isSwungTick`).
+- In a player-path check, its 13 notes were scheduled with 0 swing delays, so it played straight.
+- Resolved in the DTBv59 follow-up below, by GPT's decision.
+
+## DTBv59 follow-up: Shuffle demonstrates its 66% swing (local branch `local/dtb-shuffle-swing`, from 30e5bbc)
+
+GPT's exact decision, applied in `js/ui/views/machine.js`: Shuffle's closed hats go from the eight odd steps (`E8`) to all 16 steps (the existing `E16`). Nothing else changes:
+- tempo 92, swing 66, kick 1/9/11, snare 5/13;
+- the ID, label and sound;
+- the timing engine, the grid and the Shuffle challenge;
+- the other presets and the shared `E8`.
+
+Saved songs are not migrated. A Shuffle saved before the change keeps its 13 notes (fixture `tests/fixtures/pre-repair-shuffle-v58.json`, captured from the v58 runtime on a fresh profile). Only a newly loaded Shuffle uses the corrected preset, through the same one-edit Undo path.
+
+Side effect, not a code change: with the optional Level 3 "Shuffle" challenge selected, loading the Shuffle preset now meets it. The challenge asks for exactly what the preset holds.
+
+Regressions:
+- `tests/browser/machine.test.mjs`: Shuffle timing, through the real select and `buildTimeline`, over two loops at 66% and 50%.
+- `tests/browser/storage.test.mjs`: save, reopen, backup export, fresh-profile import, invalid import, and the older save.
+- Both fail on unmodified v58: hats 1, 3 … 15 only, and 13 notes instead of 21.
+
+Vibe regressions:
+- The historical file, `candidates/vibe-v50-partial/dev-tests/tests/grooves.spec.js` on `setup/dtb-v50-vibe` (SHA-256 2cf7de5b…), is not changed. On this build it fails "cells of shuffle", and also "surprise me" whenever the random pick is Shuffle. Both failures are its intentionally superseded Shuffle expectation.
+- `tests/vibe-working/` is the working copy. Only Shuffle's expected `hatC` line changes, from `E82` to `E816`. Run it with `@playwright/test` against `dist/drop-the-beat/` served at http://127.0.0.1:8137.
+
+The offline cache stays `drop-the-beat-files-v3`. That name was never shipped, and `sw.js` is network first, so a new build loads without another bump.
