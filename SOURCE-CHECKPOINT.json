@@ -1,0 +1,310 @@
+{
+  "project": "drop-the-beat",
+  "provenance": {
+    "version": "DTBv38",
+    "format": "complete runnable static source snapshot",
+    "accepted_package_sha256": "7e768988195aeea133fbb2af10a7ab0fef2343506f18d1a2252b9510edfa1e64"
+  },
+  "files": [
+    {
+      "path": "LICENSES.md",
+      "sha256": "ad879fa3c14b55ee7e323ae3be129ff9cdff69ede1654689fa634b7d15f45ab4"
+    },
+    {
+      "path": "sw.js",
+      "sha256": "ee261182f3454f2738a246d8f269a1faf4da3a100c3b44e0771f1a631dfd0c49"
+    },
+    {
+      "path": "assets/icon.svg",
+      "sha256": "a6cafd222d8807599906dcbcb60a063daf1b4a2ed7586266d07b461d1d593a30"
+    },
+    {
+      "path": "index.html",
+      "sha256": "49ee7f257aafc39d0b4dfab351c154c7db2b5b1faeb91d3f6c34eae872756da5"
+    },
+    {
+      "path": "css/app.css",
+      "sha256": "a5a2c96adcbf689f266b8bdf3866882e0b79ce91ae00cf445cba9fb57c31cc16"
+    },
+    {
+      "path": "css/studio.css",
+      "sha256": "5248f4560989881c0b50be914a01546f59b66d8b65f0a861dcd08e012085e5dd"
+    },
+    {
+      "path": "studio.html",
+      "sha256": "d0cf29811fcd1e3c12de3d8a8d09db7c55990572d96f9ccc4430d2ca458fd441"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "sha256": "6e561ce89338bf1a37f4cd837c7ac2241777c0279c8186086f4419d5acfe89bb"
+    },
+    {
+      "path": "js/ui/dialogs.js",
+      "sha256": "d08e8442ca71cf20d0c35623383fba0dbc781b6dbdeae7b090a64aaed723c0a7"
+    },
+    {
+      "path": "js/ui/stage.js",
+      "sha256": "d0f09dc480f611be60eb8b987f3ffbc0fb79298df04a406f99a96ad788009ea6"
+    },
+    {
+      "path": "js/ui/widgets.js",
+      "sha256": "d7bb42a48ea7b64c42787d212c9150be7db0e374571286fcbcf850396d59af3d"
+    },
+    {
+      "path": "js/ui/shell.js",
+      "sha256": "7d6220f3b12ddce598a4e8ae38d0428466e7cb088ae9be757511d16635ddab47"
+    },
+    {
+      "path": "js/ui/groove.js",
+      "sha256": "c480a3ebad3571a4ad18abd604854f4b08fc62798980b62ad97b5969e4fb32a4"
+    },
+    {
+      "path": "js/ui/views/util.js",
+      "sha256": "1b8f0521e913eb3e51dbce5494638594b0a4590f200a302a19a5d67903acab2f"
+    },
+    {
+      "path": "js/ui/views/machine.js",
+      "sha256": "79cd398b875ba58e8402330e5f14f8d82c338a71d85105f4111e3da6edbaee20"
+    },
+    {
+      "path": "js/ui/views/lesson.js",
+      "sha256": "be56444a13063220a22929df1849cfdbb782b5560150b318629f8eab888d701f"
+    },
+    {
+      "path": "js/ui/views/info.js",
+      "sha256": "f45efe82570cfc8c7f660794efa90a22c3b1b6aa2e8eeb93d184798977b12cbd"
+    },
+    {
+      "path": "js/ui/views/create.js",
+      "sha256": "9fbf5c7675bce9bdad14c0bfd0d753b1a314669fa7d598b2503b570836e762a7"
+    },
+    {
+      "path": "js/ui/views/data.js",
+      "sha256": "b5c5718eed2804396fa9d090580e6402606d6d4656fa1f824736a6db28dabbfb"
+    },
+    {
+      "path": "js/ui/views/home.js",
+      "sha256": "9b6094908fe86de25a09d236672ec17c977ed42437af302660bbe111e60936dd"
+    },
+    {
+      "path": "js/ui/app.js",
+      "sha256": "cda46c2b68b3fbe2a368b4e07f0c8566cb4a27120d7e3535100c139378b74c4b"
+    },
+    {
+      "path": "js/ui/scope.js",
+      "sha256": "52764680bd73acc49b1c30cac22b141fe65bf5eb1e8c6d98915383094d16208d"
+    },
+    {
+      "path": "js/ui/router.js",
+      "sha256": "6feadb5fce9367d915e44d2b7d0db18d45934f37bb31c8eaa22530f1e404ff23"
+    },
+    {
+      "path": "js/ui/art.js",
+      "sha256": "9484771d58e1b2f26ad7dd49e0c7a73c9b3ec407fb7421361eb18ead3882e326"
+    },
+    {
+      "path": "js/ui/dom.js",
+      "sha256": "dbee8b16f30b7596c645c9fd207ee2acba3e4f3cd8fd972b8b5661ab86493faa"
+    },
+    {
+      "path": "js/ui/exporter.js",
+      "sha256": "a94fffba55e726fd91ee2216ec171cdb24322c4c968b8dd2036f028b40703435"
+    },
+    {
+      "path": "js/ui/leave.js",
+      "sha256": "532005252fab05d0263fb65786085882abc459ad9bff2f682059571b0ea660d2"
+    },
+    {
+      "path": "js/ui/guard.js",
+      "sha256": "78bdf6f69aaed5cc7594a014beaecb3a073b3874fb112e66ab68780890ecc86a"
+    },
+    {
+      "path": "js/ui/speech.js",
+      "sha256": "b68886f0411f48a4ba1930a1a17150ea4f88ac42b13c5fab6e40bdcf525c0eb9"
+    },
+    {
+      "path": "js/ui/editor.js",
+      "sha256": "7294527e0c9e2e8a915226ff513c3123ba2523d8aed5f68bc24c2cdf95b89566"
+    },
+    {
+      "path": "js/ui/deck.js",
+      "sha256": "bae52d3dde7ee5072b41bf1daf3496256c268ba52ca99550a1757c757972f591"
+    },
+    {
+      "path": "js/ui/special.js",
+      "sha256": "9f15acedf408d69595b0f10267aa8510fc5664cae8ece312c141e3305719907e"
+    },
+    {
+      "path": "js/ui/blocks.js",
+      "sha256": "7182c42303deef1c976cdf1b27f1e6ce2848577165d703a7c7b356dcd03fcad5"
+    },
+    {
+      "path": "js/ui/grid.js",
+      "sha256": "40f1c53a749d873d0fe0df4d9df0b358d3a0248bbf43aade78ab95d5cd5a3fea"
+    },
+    {
+      "path": "js/ui/player.js",
+      "sha256": "465a9012702c24a27d6ca02c3dd029847d2a610be1786e6a58a58191fb9e53c3"
+    },
+    {
+      "path": "js/audio/wav.js",
+      "sha256": "00bc20054cd633f27bf22cb412316f572bcc51a18b04e149816dbc3b85d55b78"
+    },
+    {
+      "path": "js/audio/graph.js",
+      "sha256": "c4fd08640d179441494c96d8b199846a023d84a1bb3e2f253d3950ffbef8aa22"
+    },
+    {
+      "path": "js/audio/engine.js",
+      "sha256": "db2b9a06ebd6b9dc7b097d7640ff235fe39370d8fe0c3ae025ede253c1e2ff0e"
+    },
+    {
+      "path": "js/audio/voices.js",
+      "sha256": "1d1cf8ceb03532b2ee5be70e7e14c8d83c913c97b94abfc611a4c870c2d0ca50"
+    },
+    {
+      "path": "js/content/sources.js",
+      "sha256": "0fa911edf9ac6d3dddd4bb98d3da10a992cd144578f4bbfbd5b1291e843a305e"
+    },
+    {
+      "path": "js/content/curriculum.js",
+      "sha256": "14f270cdd33f2daa3300b2222aeee7c1cc6ef2f0a4b37f433d12dfa855007925"
+    },
+    {
+      "path": "js/content/lessons.js",
+      "sha256": "3d28405d26461a5dda1a8c371bb7680e1526791e3ae70e44d200a45b403f9d75"
+    },
+    {
+      "path": "js/storage/store.js",
+      "sha256": "df936dc1cf9ae9d340f91bf868bfffce123d09941f62f594d35e21c9c2473493"
+    },
+    {
+      "path": "js/storage/adapter.js",
+      "sha256": "a968d2f33f4c26ecdc0ab5e8e0d788b9bbb2120a9328d3160734537419b04f59"
+    },
+    {
+      "path": "js/storage/lock.js",
+      "sha256": "60277a79476e64d09fb706659c1d4330792aa8f610e87eec89daf8a9482debf2"
+    },
+    {
+      "path": "js/main.js",
+      "sha256": "933b641d9450d0b6fa52bea7ab9db48363fc27d414b5d569b0cee0eecbab57ae"
+    },
+    {
+      "path": "js/core/build.js",
+      "sha256": "f6ff1952eb552eb065d2feb7620a23a83b39fe99d7707004e4c5c24fcf017c35"
+    },
+    {
+      "path": "js/core/model.js",
+      "sha256": "c5ed1c9c7aa4c65e900cc8e9950018db451fc4e4a347be8d88a850d5f5aef85b"
+    },
+    {
+      "path": "js/core/limits.js",
+      "sha256": "a66d6027f3fbb2e8a7f72e01d8afebaa9f5f26478ba548346f0fb24b99bf2c40"
+    },
+    {
+      "path": "js/core/challenges.js",
+      "sha256": "2c6aa99caddfccae9426c17efbf53037f26e85aff734dc1e035566b728a0525f"
+    },
+    {
+      "path": "js/core/names.js",
+      "sha256": "eedecae4dc308c6a637772cf9b046466b4ad4783a46907bf1284dfa344eab7a8"
+    },
+    {
+      "path": "js/core/constants.js",
+      "sha256": "e5e899ff10c8192596750acddc1e7647f2cf12eb4102f2a9853df4dfd52db06b"
+    },
+    {
+      "path": "js/core/scoring.js",
+      "sha256": "1e295fb45ee10e14830ff34009f54b8daf582254d0d1c5268303de2ed5f8d924"
+    },
+    {
+      "path": "js/core/timeline.js",
+      "sha256": "c4d5c5e642885aadaf37bc3f5767f202217de67c8160f2fbaf222f27d2d1a470"
+    },
+    {
+      "path": "js/core/checks.js",
+      "sha256": "d26b61c6b46e7efd36937245000a9369dda85ae9fc8262a6977eed3c01a3ff02"
+    },
+    {
+      "path": "js/core/sounds.js",
+      "sha256": "3904732cd850bd6ae02017a37971907f29bbb73c0f01cdc59531321f965a1747"
+    },
+    {
+      "path": "js/core/codes.js",
+      "sha256": "394aa1c3ec99f02bdb1e99d80897e86829badc4e5bd6d2a7a0f1bc34552cda69"
+    },
+    {
+      "path": "js/core/ids.js",
+      "sha256": "c1753d501368b8b75a6ca880c7e2adff4cb7005a2bf77f4da8e526b220449c71"
+    },
+    {
+      "path": "js/core/completion.js",
+      "sha256": "2a3871026ea8ee94c1bd1200f6db4904a6ff06b350d6aa62a8b01f2df0a0dbf3"
+    },
+    {
+      "path": "js/core/gates.js",
+      "sha256": "14a5968a4506246d48dd28b45447fc525c112d9831b7d3d8d8ec74e4ced6dd53"
+    },
+    {
+      "path": "js/core/strict-json.js",
+      "sha256": "30f90e9bf31eea97a2b55e8d343d4ff065cf77395e28d95c9cb2c435a0bb62b6"
+    },
+    {
+      "path": "js/core/progress.js",
+      "sha256": "e254627842636f2e8e4fe2261cccc5f4698419c46683c57ec8a7c19829ade20a"
+    },
+    {
+      "path": "js/core/workspace.js",
+      "sha256": "8a2c61bb5b460e2b05d07d22cc174f0eafbdb60917d55acc3fc018fead8700e8"
+    },
+    {
+      "path": "js/core/schema.js",
+      "sha256": "504b582f5385973f6b6d1f96c0cfc6eca9d353681645f912dc1664cbc7e5a7ec"
+    },
+    {
+      "path": "js/core/music.js",
+      "sha256": "9dab9cfff29dd22be00713aba8432a59c79512fa70c36df15cd55d36f01f576f"
+    },
+    {
+      "path": "js/studio/songgen.js",
+      "sha256": "b073fa3cafc86ce93f26012a6f42982a2ad5b8eeec7d3a8b0a4ecc2f7581e08a"
+    },
+    {
+      "path": "js/studio/shell.js",
+      "sha256": "f25498deca1feab9e4880399cd31727fe91bde88bd21f48b35e701982c7df7f2"
+    },
+    {
+      "path": "js/studio/views/wizard.js",
+      "sha256": "6bb153ebcc431c2a0d8fc51bd9311622d311446ac6d17d9a7275e103310f7e1a"
+    },
+    {
+      "path": "js/studio/views/desk.js",
+      "sha256": "d0c842ac537e99c25597b57f9165033a290648537175c082f5da1f344b92fa23"
+    },
+    {
+      "path": "js/studio/views/home.js",
+      "sha256": "56755e7ba10905ef371431ddc1558dbce5eba4c6c210823aae5767da5d18b8d1"
+    },
+    {
+      "path": "js/studio/router.js",
+      "sha256": "1f7cb01afd7d2d74062e8f8208a1700088adc5b4a80647e7e43ebfad5d32f542"
+    },
+    {
+      "path": "js/studio/room.js",
+      "sha256": "3b1ce2a357b8d94c100c52ea8fe2782a62db071bf61588222cdd2a8eec4994cf"
+    },
+    {
+      "path": "js/studio/state.js",
+      "sha256": "e1bde85e318eae03969a991363ccc6b3acd93cbfaedb47b7e4de783b75da6e36"
+    },
+    {
+      "path": "js/studio/main.js",
+      "sha256": "6a2d4d12aa691fadd7402b429f3283a572412933ba62d445110840bc3ac4cde0"
+    },
+    {
+      "path": "js/studio/sessions.js",
+      "sha256": "a85c2ec2e709eef54604f7848dd15d681ee775d12797933ff40e029d13bbcdbc"
+    }
+  ]
+}
