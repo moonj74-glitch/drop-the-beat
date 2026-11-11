@@ -1,0 +1,10 @@
+Drop the Beat (with the Studio)
+
+To play: open this folder and double-click index.html. It opens in your web browser.
+The Studio: double-click studio.html, or use "The Studio" link at the top of the game.
+
+Your beats and progress are saved in that browser on this computer. Use "Save codes" in
+the game to make a backup copy, and keep the folder where it is (moving it to a new place
+starts a fresh save in some browsers; a save code brings your work back).
+
+Nothing is sent anywhere. No account, no internet needed after you have the folder.
