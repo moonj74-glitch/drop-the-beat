@@ -1,0 +1,60 @@
+{
+  "directory": "candidates/vibe-v50-partial",
+  "branch": "setup/dtb-v50-vibe",
+  "root_commit": "5af76f6eafda08cebfe2bf73ead7dbe4dbd8da8e",
+  "note": "sha256 of every file in this directory except SHA256SUMS.json itself. No secrets, saves, node_modules or ZIPs included.",
+  "files": [
+    {
+      "path": "candidates/vibe-v50-partial/README.md",
+      "sha256": "dd6f710a65021ea134752a5cdeeb22f081fdfbffc2d78353a23056aeaf660434"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/dev-tests/package-lock.json",
+      "sha256": "3e60602914291db635b8793b3cfa83c9cc7f2408cac87038996d06a2f7e67aff"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/dev-tests/package.json",
+      "sha256": "3958af191833a38a81ffd8d75fcb2eb47dd7f42cd8dd70b4d72ea51bde39c4a8"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/dev-tests/playwright.config.js",
+      "sha256": "96aa08de688614a71f30cb37346e41bb3e0472c1ca0ff71fead04279779c1f06"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/dev-tests/tests/grooves.spec.js",
+      "sha256": "2cf7de5b71ec5ed856ae5bdfe6777321218bf9c665bed7209055690bbc557c90"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/package/LICENSES.md",
+      "sha256": "ad879fa3c14b55ee7e323ae3be129ff9cdff69ede1654689fa634b7d15f45ab4"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/package/README.md",
+      "sha256": "877d3f22168e1f4ec6f4cb7c0c011b73d9c7f0d39f7e81ed3cdc05e7dd68c8fc"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/package/START HERE.txt",
+      "sha256": "f157ec4041058a0f5724d895015354c4830000d3f7faea21b6484b967c94a7e2"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/package/app.js",
+      "sha256": "3c6bff13110e2d88e00848404af0d46bf5370417eac48735aeb615b01f142a43"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/package/index.html",
+      "sha256": "6eb22200599541a95b889a48f2fdf55b15b29abb89fd22fc103b6c2de4f7d964"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/package/studio.html",
+      "sha256": "2b78602561059e2d32f6dadfc2e0c9643e4ec79f7794b0bea0f6ae15a0694655"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/package/studio.js",
+      "sha256": "07d654e7acbee00676bc8a84896650656aa6c272ae3e824cc990b574de7bb663"
+    },
+    {
+      "path": "candidates/vibe-v50-partial/package/sw.js",
+      "sha256": "51feee33cba132050e797e8c9514cba986f61b7d1ab02458fbd37b947d83618d"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+// Offline support for Drop the Beat. Network first: whenever the server answers, its
+// files are used (and a copy kept); only when the network fails are cached copies served.
+// Only the game's own same-origin files are handled. Nothing is sent anywhere.
+const CACHE = 'drop-the-beat-files-v3';
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'studio.html'])).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== CACHE && k.startsWith('drop-the-beat-')) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    } catch (err) {
+      const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+      if (hit) return hit;
+      if (req.mode === 'navigate') {
+        const page = new URL(req.url).pathname.endsWith('studio.html') ? 'studio.html' : 'index.html';
+        const shell = await cache.match(page);
+        if (shell) return shell;
+      }
+      throw err;
+    }
+  })());
+});
