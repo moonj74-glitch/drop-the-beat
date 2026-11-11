@@ -30,6 +30,7 @@ import { readGroove, describeChange, nextIdea, showReaction, applyIdea, ideaId }
 
 export const STARTER = Object.freeze({ tempo: 96, lanes: { kick: [1, 9, 11], snare: [5, 13], hatC: [1, 3, 5, 7, 9, 11, 13, 15] } });
 const E8 = [1, 3, 5, 7, 9, 11, 13, 15];
+const E16 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 // Ready-made grooves (original patterns). Loading one replaces only this beat's steps,
 // tempo and percussion sound, as a single undoable edit.
 export const GROOVES = Object.freeze([
@@ -42,6 +43,10 @@ export const GROOVES = Object.freeze([
   { id: 'trap', label: 'Trap (half-time)', spec: { tempo: 140, lanes: { kick: [1, 8, 11, 15], snare: [9], hatC: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], hatO: [7] } } },
   { id: 'dembow', label: 'Dembow', spec: { tempo: 96, lanes: { kick: [1, 5, 9, 13], snare: [4, 7, 12, 15], hatC: E8 } } },
   { id: 'shuffle', label: 'Shuffle (swung hats)', spec: { tempo: 92, swing: 66, lanes: { kick: [1, 9, 11], snare: [5, 13], hatC: E8 } } },
+  { id: 'onedrop', label: 'One drop', spec: { tempo: 76, lanes: { kick: [9], snare: [9], hatC: E8 } } },
+  { id: 'techno', label: 'Techno', spec: { tempo: 130, lanes: { kick: [1, 5, 9, 13], hatC: E16, hatO: [3, 7, 11, 15] } } },
+  { id: 'disco', label: 'Disco', spec: { tempo: 116, lanes: { kick: [1, 5, 9, 13], snare: [5, 13], hatC: E8, hatO: [3, 7, 11, 15] } } },
+  { id: 'afrobeat', label: 'Afrobeat', spec: { tempo: 102, lanes: { kick: [1, 6, 9, 14], snare: [5, 13], hatC: E16 } } },
   { id: 'empty', label: 'Empty grid', spec: { tempo: 96, lanes: {} } },
 ]);
 
@@ -228,10 +233,16 @@ export function machineView(main) {
     'aria-valuetext': `${current().swing} percent`,
     on: { change: (e) => doc.apply((c) => setSwing(c, Number(e.target.value))) } });
   const grooveSel = h('select', { 'data-action': 'machine-groove', 'aria-label': 'Load a groove' },
-    h('option', { value: '' }, 'Load a groove…'), ...GROOVES.map((g) => h('option', { value: g.id }, g.label)));
+    h('option', { value: '' }, 'Load a groove…'), h('option', { value: 'surprise' }, '🎲 Surprise me'),
+    ...GROOVES.map((g) => h('option', { value: g.id }, g.label)));
   grooveSel.addEventListener('change', () => {
-    const g = GROOVES.find((x) => x.id === grooveSel.value);
+    let id = grooveSel.value;
     grooveSel.value = '';
+    if (id === 'surprise') { // a random groove, never the empty grid
+      const pool = GROOVES.filter((x) => x.id !== 'empty');
+      id = pool[defaultRandom(4)[0] % pool.length].id;
+    }
+    const g = GROOVES.find((x) => x.id === id);
     if (!g) return;
     const events = buildCreation({ lanes: g.spec.lanes }, { seed: `groove/${g.id}` }).patterns[0].events;
     const ok = doc.apply((c) => {

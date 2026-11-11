@@ -552,3 +552,25 @@ test('a groove without its own swing resets swing to 50%, so Shuffle never leaks
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });
+
+test('One drop, Techno, Disco, Afrobeat and Surprise me load real grooves (Vibe DTBv50 grooves)', async () => {
+  const { ctx, page, w } = await fresh();
+  const tempo = () => page.inputValue('[data-action="machine-tempo"]');
+  const on = (track, step) => page.locator(`.cell[data-track="${track}"][data-step="${step}"][aria-pressed="true"]`).count();
+  await page.selectOption('[data-action="machine-groove"]', 'onedrop');
+  assert.equal(await tempo(), '76');
+  assert.equal(await on('kick', 9), 1); assert.equal(await on('kick', 1), 0);
+  await page.selectOption('[data-action="machine-groove"]', 'techno');
+  assert.equal(await tempo(), '130'); assert.equal(await on('hatC', 2), 1);
+  await page.selectOption('[data-action="machine-groove"]', 'disco');
+  assert.equal(await tempo(), '116'); assert.equal(await on('hatO', 3), 1);
+  await page.selectOption('[data-action="machine-groove"]', 'afrobeat');
+  assert.equal(await tempo(), '102'); assert.equal(await on('kick', 6), 1);
+  for (let i = 0; i < 6; i++) {
+    await page.selectOption('[data-action="machine-groove"]', 'surprise');
+    assert.equal(await page.inputValue('[data-action="machine-groove"]'), '', 'select resets');
+    assert.ok(await page.locator('.cell[aria-pressed="true"]').count() > 0, 'surprise is never the empty grid');
+  }
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});

@@ -7,7 +7,7 @@
 - Lessons and the map moved to `#/map` ("Learn"). The Learn screen opens with a drawn town map of the six lesson places along one road: open places are lit and can be tapped, finished ones wear a star, locked ones are dimmed with a padlock, and "You are here" marks the next lesson. The lesson cards below carry the same links in text, so the map is a picture for pointer users and adds no tab stops.
 - Also on the beat machine:
   - a courtyard stage (original SVG art) whose speakers, lights, crowd, sign and floor react only to notes the engine actually schedules, at the moment they sound
-  - ready-made grooves, loaded as one undoable edit: Starter, Boom bap, Four on the floor, Half-time, Clave, Funk, Trap (half-time), Dembow, Shuffle (swung hats, which also sets swing to 66%) and an empty grid. They are named only by style; no history is claimed for them.
+  - ready-made grooves, loaded as one undoable edit: Starter, Boom bap, Four on the floor, Half-time, Clave, Funk, Trap (half-time), Dembow, Shuffle (sets swing to 66%; open item: all of its hits sit on steps that swing does not move, so it plays straight until its pattern is decided), One drop, Techno, Disco, Afrobeat and an empty grid. Every groove sets its own tempo and swing (50% unless the groove says otherwise), so Shuffle's swing never leaks into the next groove. "🎲 Surprise me" loads a random groove, never the empty grid. They are named only by style; no history is claimed for them.
   - a swing control
   - Export WAV and Share link
   - DJ Penny's challenge levels: 24 optional challenges across Level 1 Warm-up, Level 2 Groove builder and Level 3 Producer

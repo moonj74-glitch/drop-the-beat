@@ -1,7 +1,7 @@
 // Offline support for Drop the Beat. Network first: whenever the server answers, its
 // files are used (and a copy kept); only when the network fails are cached copies served.
 // Only the game's own same-origin files are handled. Nothing is sent anywhere.
-const CACHE = 'drop-the-beat-files-v2';
+const CACHE = 'drop-the-beat-files-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'studio.html'])).then(() => self.skipWaiting()));

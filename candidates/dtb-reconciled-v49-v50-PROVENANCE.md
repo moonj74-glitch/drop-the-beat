@@ -1,0 +1,55 @@
+# Reconciled candidate: DTBv49 source + Vibe DTBv50 swing/groove changes
+
+Local candidate, not pushed, merged, deployed or released. The candidate's commit is reported in the handoff (a commit cannot contain its own hash).
+
+## Original provenance (unchanged)
+
+- `main` 5209e600c9ba4fef9d092f342c214557538cf511: root DTBv38 runtime, untouched.
+- DTBv49 source: `setup/dtb-v49-source` 5af76f6eafda08cebfe2bf73ead7dbe4dbd8da8e, `candidates/dtb-v49/`.
+  - Source ZIP SHA-256 82e139b1848721173ae0e93f1b2ff7e4602a6177a96b44e090e5b306c734a34e.
+  - App ZIP SHA-256 b38da261b524d448a3b3b683ba3c8e31da27c71a06020d6571f94f5ee391587c.
+  - Checkpoint: `candidates/dtb-v49-SOURCE-CHECKPOINT.json`. The folder and checkpoint are unchanged on this branch.
+- Coordination: 5d4280d949908e984c95685e00baa7ed527b3158 (`PROJECT-COORDINATION.md`). This branch starts there and leaves the file unchanged.
+- Vibe DTBv50 partial: `setup/dtb-v50-vibe` 5f882614ead8ea22edc594ef2330eec224c19948, `candidates/vibe-v50-partial/`.
+  - Read from that commit only. Not copied into this branch, not changed.
+  - It patches only the built bundle (`package/app.js`, `package/sw.js`).
+
+## What `candidates/dtb-reconciled-v49-v50/` is
+
+It starts as an exact copy of `candidates/dtb-v49/`, made in its own commit. The bounded changes below were traced from Vibe's bundle diff back to the real source.
+
+| Change | Source file | Origin in the Vibe partial |
+|---|---|---|
+| Every groove sets its swing (`g.spec.swing \|\| 50`), so Shuffle's 66% no longer leaks into the next groove | `js/ui/views/machine.js` | `package/app.js` groove loader |
+| Grooves One drop, Techno, Disco, Afrobeat (`E16` = all 16 steps) | `js/ui/views/machine.js` | `package/app.js` `GROOVES` (`E816`) |
+| "🎲 Surprise me": a random groove, never the empty grid (`defaultRandom`, already imported) | `js/ui/views/machine.js` | `package/app.js` select and loader |
+| Offline cache name `drop-the-beat-files-v2` → `v3` | `sw.js` | `package/sw.js` |
+| Groove list and swing note | `README.md` | `package/README.md` (Vibe's wording not copied) |
+| Two browser regressions (swing reset; new grooves and Surprise me) | `tests/browser/machine.test.mjs` | `dev-tests/tests/grooves.spec.js` (behavior) |
+
+Already present in DTBv49 and kept as they were:
+- Funk, Trap (half-time), Dembow and Shuffle.
+- Shuffle's own swing of 66%.
+- Undo of a groove load.
+
+`dist/drop-the-beat/` was rebuilt with the existing `tools/build-standalone.mjs` (esbuild 0.24.0).
+- Rebuilding unmodified DTBv49 the same way reproduces its committed `dist/` byte for byte.
+- The rebuilt `sw.js`, `studio.js`, `index.html`, `studio.html`, `LICENSES.md` and `START HERE.txt` are identical to Vibe's package.
+- `app.js` differs from Vibe's only in bundler-chosen names (`E16`, `id2`) and the escape form of 🎲.
+
+Rebuilt runtime SHA-256:
+- `app.js` ced2b7f923de63e550c1b67b49ab7c82052303b5c6f584a77a79f5a672786d15
+- `studio.js` 07d654e7acbee00676bc8a84896650656aa6c272ae3e824cc990b574de7bb663 (unchanged from DTBv49)
+- `sw.js` 51feee33cba132050e797e8c9514cba986f61b7d1ab02458fbd37b947d83618d
+- `index.html` 6eb22200599541a95b889a48f2fdf55b15b29abb89fd22fc103b6c2de4f7d964 (unchanged)
+
+Unchanged:
+- App version 0.2.0-test.
+- Save format, lessons, Studio, recording and microphone.
+
+## Open item (not changed here)
+
+Shuffle sets swing to 66%, but every one of its hits is on an odd step, and swing moves only even steps (`isSwungTick`).
+- In a player-path check, its 13 notes were scheduled with 0 swing delays.
+- So Shuffle plays straight.
+- Fixing it means choosing new Shuffle steps. Neither DTBv49 nor the Vibe partial specifies them, so that choice is left to GPT and Jason.
