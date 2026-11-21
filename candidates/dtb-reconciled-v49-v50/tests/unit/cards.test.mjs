@@ -37,3 +37,24 @@ test('cards are earned from progress only, so they come back with a Save Code', 
   assert.deepEqual(ownedCards(JSON.parse(JSON.stringify(ws))), ['break', 'machines', 'dub']);
   assert.deepEqual(Object.keys(ws.ext), ['dub'], 'collecting stores nothing new');
 });
+
+test('save isolation: each new ext key is read on its own, so one damaged key never breaks the others or the save', async () => {
+  const { todayExt } = await import('../../js/core/today.js');
+  const { currentSkin } = await import('../../js/core/look.js');
+  const { cleanDone } = await import('../../js/studio/missions.js');
+  const { cleanEars } = await import('../../js/studio/ears.js');
+  const { dubDone } = await import('../../js/core/dub.js');
+  const good = { today: { last: '2026-11-21', total: 3 }, mix: { done: ['hats'], ears: { pan: { best: 4, step: 1 } } }, dub: { done: true } };
+  const bads = ['x', null, 7, [], { last: 5 }];
+  for (const key of Object.keys(good)) {
+    for (const bad of bads) {
+      const ws = { ...newWorkspace(), ext: { ...good, [key]: bad } };
+      assert.doesNotThrow(() => validateEnvelope(ws), `${key}=${JSON.stringify(bad)} is still a loadable v1 save`);
+      const mix = ws.ext.mix && typeof ws.ext.mix === 'object' ? ws.ext.mix : {};
+      if (key !== 'today') assert.deepEqual(todayExt(ws), good.today);
+      if (key !== 'mix') { assert.deepEqual(cleanDone(mix.done), ['hats']); assert.deepEqual(cleanEars(mix.ears), good.mix.ears); }
+      if (key !== 'dub') assert.equal(dubDone(ws), true);
+      assert.doesNotThrow(() => { todayExt(ws); cleanDone(mix.done); cleanEars(mix.ears); dubDone(ws); ownedCards(ws); currentSkin(ws); });
+    }
+  }
+});
