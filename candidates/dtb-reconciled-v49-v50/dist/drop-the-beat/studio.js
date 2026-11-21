@@ -3956,7 +3956,7 @@
   var PORTRAIT_IDS = Object.freeze(Object.keys(PORTRAITS));
 
   // js/studio/shell.js
-  var NAV = [["#/", "Studio"], ["#/new", "New song"], ["#/songs", "Songs"], ["#/sessions", "Sessions"], ["#/data", "Save codes"], ["#/settings", "Settings"]];
+  var NAV = [["#/", "Studio"], ["#/new", "New song"], ["#/songs", "Songs"], ["#/sessions", "Sessions"], ["#/missions", "Missions"], ["#/ears", "Golden Ears"], ["#/data", "Save codes"], ["#/settings", "Settings"]];
   function logo() {
     return svg("0 0 32 32", [
       s("rect", { x: 2, y: 2, width: 28, height: 28, rx: 7, fill: "var(--panel-2)", stroke: "var(--accent)", "stroke-width": 2 }),
@@ -4009,7 +4009,7 @@
       actions.replaceChildren(...kids);
       for (const a of header.querySelectorAll("[data-nav]")) {
         const here = location.hash || "#/";
-        const on = a.dataset.nav === "#/" ? here === "#/" || here === "#" : here.startsWith(a.dataset.nav) || a.dataset.nav === "#/songs" && here.startsWith("#/song/");
+        const on = a.dataset.nav === "#/" ? here === "#/" || here === "#" : here.startsWith(a.dataset.nav) || a.dataset.nav === "#/songs" && here.startsWith("#/song/") || a.dataset.nav === "#/missions" && here.startsWith("#/mission/");
         if (on) a.setAttribute("aria-current", "page");
         else a.removeAttribute("aria-current");
       }
@@ -4674,6 +4674,14 @@
       }
     }
   });
+  function audioProblemNote(onVisual) {
+    return h(
+      "div",
+      { class: "note warn", role: "status" },
+      h("p", { text: "Sound could not start in this browser. You can keep going with the visual guide; the step will be marked \u201Ccompleted with visual help\u201D." }),
+      onVisual ? button("Continue without sound", onVisual, { class: "btn small" }) : null
+    );
+  }
   function exampleButton({ label = "Play example", getCreation: getCreation2, scope: scope2 = "pattern", loops = 2, onHeard, compact = false, key }) {
     const id = newSourceId("ex");
     const btn = h(
@@ -4758,17 +4766,17 @@
     }
     function render() {
       const mine = engine.source && engine.source.id === id;
-      const playing = mine && (engine.state === "playing" || engine.state === "starting");
+      const playing2 = mine && (engine.state === "playing" || engine.state === "starting");
       const paused = engine.state === "paused" && mine;
-      playBtn.setAttribute("aria-pressed", playing ? "true" : "false");
-      playBtn.classList.toggle("playing", playing);
-      playBtn.querySelector(".icon").textContent = playing ? "\u25A0" : "\u25B6";
-      playBtn.querySelector(".lbl").textContent = playing ? "Stop" : paused ? "Resume" : "Play";
+      playBtn.setAttribute("aria-pressed", playing2 ? "true" : "false");
+      playBtn.classList.toggle("playing", playing2);
+      playBtn.querySelector(".icon").textContent = playing2 ? "\u25A0" : "\u25B6";
+      playBtn.querySelector(".lbl").textContent = playing2 ? "Stop" : paused ? "Resume" : "Play";
       restartBtn.hidden = !paused;
       if (paused) {
         const why = engine.pauseInfo.reason === "background" ? "Paused because the page went into the background." : engine.pauseInfo.reason === "interrupted" ? "Paused because sound was interrupted." : "Paused.";
         status.textContent = `${why} Resume starts from bar ${engine.pauseInfo.bar + 1}.`;
-      } else if (playing) status.textContent = scope2() === "pattern" ? "Looping. Edits play on the next loop." : "Playing the arrangement.";
+      } else if (playing2) status.textContent = scope2() === "pattern" ? "Looping. Edits play on the next loop." : "Playing the arrangement.";
       else if (!status.textContent.startsWith("Sound")) status.textContent = "";
     }
     const off = track(engine.on((eng, ev) => {
@@ -7007,9 +7015,427 @@
     renderAll();
   }
 
+  // js/studio/views/mix.js
+  init_app();
+  init_model();
+  init_sounds();
+  init_constants();
+
+  // js/studio/missions.js
+  init_build();
+  init_model();
+  init_sounds();
+  init_constants();
+  var E8 = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31];
+  var BASE = {
+    tempo: 100,
+    bars: 2,
+    chords: ["Am", "F"],
+    lanes: { kick: [1, 11, 17, 27], snare: [5, 13, 21, 29], hatC: E8, hatO: [15, 31] },
+    bass: [[1, 45, 2], [7, 45, 1], [11, 48, 2], [17, 41, 2], [23, 41, 1], [27, 43, 2]],
+    melody: [[1, 69, 2], [3, 72, 1], [4, 71, 1], [5, 69, 2], [9, 65, 2], [11, 67, 1], [13, 69, 3]]
+  };
+  var db = (a, b) => a > 0 && b > 0 ? 20 * Math.log10(a / b) : a > 0 ? Infinity : -Infinity;
+  var fmt = (x) => `${x >= 0 ? "+" : "\u2212"}${Math.abs(x).toFixed(1)} dB`;
+  var lvl = (c, id) => getTrack(c, id).level;
+  var panTxt = (p) => Math.abs(p) < 5e-3 ? "center" : `${Math.round(Math.abs(p) * 100)}% ${p < 0 ? "left" : "right"}`;
+  var MISSIONS = Object.freeze([
+    {
+      id: "bass",
+      artist: "Rosa Vega",
+      role: "singer-songwriter",
+      note: "I can\u2019t hear my bass line at all. It\u2019s the hook!",
+      tip: "Bring the bass up until it sits no more than 6 dB under the kick.",
+      rough: { levels: { bass: 0.12 } },
+      criteria: [(c) => {
+        const d = db(lvl(c, "bass"), lvl(c, "kick"));
+        return { ok: d >= -6, text: `Bass vs kick: ${fmt(d)} (aim: \u22126.0 dB or closer).` };
+      }],
+      react: "There it is! That bass line finally walks."
+    },
+    {
+      id: "hats",
+      artist: "Theo Marsh",
+      role: "beat maker",
+      note: "The hats are cutting my ears. Everything else sounds small.",
+      tip: "Pull both hats down until each sits at least 3 dB under the snare.",
+      rough: { levels: { hatC: 1, hatO: 1, snare: 0.6 } },
+      criteria: ["hatC", "hatO"].map((t) => (c) => {
+        const d = db(lvl(c, t), lvl(c, "snare"));
+        return { ok: d <= -3, text: `${TRACK_LABELS[t]} vs snare: ${fmt(d)} (aim: \u22123.0 dB or lower).` };
+      }),
+      react: "Ahh. My ears say thank you. The snare snaps now."
+    },
+    {
+      id: "wide",
+      artist: "Mina Cho",
+      role: "producer",
+      note: "It all sounds stuck in the middle. And the bass is leaning left?",
+      tip: "Spread a higher part 30% or more each way, and keep kick and bass in the center.",
+      rough: { pans: { bass: -0.6 } },
+      criteria: [
+        (c) => {
+          const l = c.tracks.filter((t) => t.pan <= -0.3 && !t.mute).map((t) => TRACK_LABELS[t.id]);
+          const r = c.tracks.filter((t) => t.pan >= 0.3 && !t.mute).map((t) => TRACK_LABELS[t.id]);
+          return { ok: l.length > 0 && r.length > 0, text: `Left 30%+: ${l.join(", ") || "nothing"}. Right 30%+: ${r.join(", ") || "nothing"}.` };
+        },
+        ...["kick", "bass"].map((t) => (c) => {
+          const p = getTrack(c, t).pan;
+          return { ok: Math.abs(p) <= 0.1, text: `${TRACK_LABELS[t]} pan: ${panTxt(p)} (aim: within 10% of center; low end stays in the middle).` };
+        })
+      ],
+      react: "Now it sounds like a room, not a tube. Low end feels solid."
+    },
+    {
+      id: "fight",
+      artist: "DJ Ozzie",
+      role: "club DJ",
+      note: "The kick and bass are fighting. It\u2019s all one big boom.",
+      tip: "Shorten the kick so its boom ends before the bass note takes over.",
+      rough: { params: { kick: { decay: 1.2 } } },
+      criteria: [(c) => {
+        const k = resolveParams(getTrack(c, "kick").sound, getTrack(c, "kick").params).decay;
+        return { ok: k <= 0.4, text: `Kick length: ${k.toFixed(2)} s (aim: 0.40 s or shorter).` };
+      }],
+      react: "Punch, then bass. Two things, not one mush. The floor will love it."
+    },
+    {
+      id: "lead",
+      artist: "Kiara Bell",
+      role: "rapper and singer",
+      note: "My melody is lost behind the chords.",
+      tip: "The melody should sit at least 3 dB above the chords.",
+      rough: { levels: { melody: 0.25, harmony: 0.9 } },
+      criteria: [(c) => {
+        const d = db(lvl(c, "melody"), lvl(c, "harmony"));
+        return { ok: d >= 3, text: `Melody vs chords: ${fmt(d)} (aim: +3.0 dB or more).` };
+      }],
+      react: "Yes! The tune leads and the chords hold it up."
+    }
+  ]);
+  var missionById = (id) => MISSIONS.find((m) => m.id === id) || null;
+  function roughMix(m) {
+    const spec = { ...BASE, ...m.rough };
+    return buildCreation(spec, { seed: `mission/${m.id}` });
+  }
+  var playing = (c) => [...new Set(getPattern(c, c.main).events.map((e) => e.track))];
+  function judgeMix(m, c) {
+    const silent = playing(c).filter((t) => getTrack(c, t).mute || getTrack(c, t).level < 0.1).map((t) => TRACK_LABELS[t]);
+    const results = [
+      ...m.criteria.map((f) => f(c)),
+      { ok: silent.length === 0, text: silent.length ? `Switched off or nearly silent: ${silent.join(", ")}. The artist wants every part heard.` : "Every part still plays." }
+    ];
+    return { pass: results.every((r) => r.ok), results };
+  }
+  function cleanDone(list) {
+    return Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === "string" && missionById(id)))] : [];
+  }
+
+  // js/studio/ears.js
+  init_build();
+  init_model();
+  var RUN_LENGTH = 5;
+  var E82 = [1, 3, 5, 7, 9, 11, 13, 15];
+  var PARTS2 = { kick: "Kick", snare: "Snare", hatC: "Hats" };
+  var BASE_GAIN = 0.45;
+  var gain = (dB) => Math.pow(10, dB / 20);
+  var EAR_KINDS = Object.freeze([
+    { id: "louder", title: "Which one is louder?", how: "Hear A and B. One is a little louder overall.", steps: [3, 2, 1], unit: "dB" },
+    { id: "pan", title: "Where are the hats?", how: "Hear the beat. Are the hats on the left, in the center, or on the right?", steps: [80, 50, 25], unit: "%" },
+    { id: "part", title: "Which part got louder?", how: "Hear A, then B. In B, one part is louder. Which one?", steps: [6, 4, 2.5], unit: "dB" }
+  ]);
+  var kindById = (id) => EAR_KINDS.find((k) => k.id === id) || null;
+  function clip(seed, { boost = {}, all = 0, hatPan = 0 } = {}) {
+    const lanes = { kick: [1, 9, 11], snare: [5, 13], hatC: E82 };
+    const levels = {};
+    for (const t of [...Object.keys(lanes), "bass"]) levels[t] = Math.min(1, DEFAULT_LEVELS[t] * BASE_GAIN * gain(all + (boost[t] || 0)));
+    return buildCreation({ tempo: 100, lanes, bass: [[1, 45, 2], [9, 41, 2]], levels, pans: { hatC: hatPan } }, { seed });
+  }
+  function makeQuestion(kindId, step, rnd = Math.random, n = 0) {
+    const k = kindById(kindId);
+    const amt = k.steps[Math.max(0, Math.min(k.steps.length - 1, step | 0))];
+    const seed = `ears/${kindId}/${n}`;
+    const pick = (list) => list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
+    if (kindId === "louder") {
+      const answer2 = pick(["A", "B"]);
+      return {
+        amt,
+        answer: answer2,
+        choices: [["A", "A"], ["B", "B"]],
+        clips: [["A", clip(`${seed}/a`, { all: answer2 === "A" ? amt : 0 })], ["B", clip(`${seed}/b`, { all: answer2 === "B" ? amt : 0 })]],
+        why: `${answer2} was ${amt} dB louder.`
+      };
+    }
+    if (kindId === "pan") {
+      const answer2 = pick(["left", "center", "right"]);
+      const p = answer2 === "left" ? -amt / 100 : answer2 === "right" ? amt / 100 : 0;
+      return {
+        amt,
+        answer: answer2,
+        choices: [["left", "Left"], ["center", "Center"], ["right", "Right"]],
+        clips: [["the beat", clip(`${seed}/p`, { hatPan: p })]],
+        why: answer2 === "center" ? "The hats were in the center." : `The hats were ${amt}% ${answer2}.`
+      };
+    }
+    const answer = pick(Object.keys(PARTS2));
+    return {
+      amt,
+      answer,
+      choices: Object.entries(PARTS2),
+      clips: [["A", clip(`${seed}/a`)], ["B", clip(`${seed}/b`, { boost: { [answer]: amt } })]],
+      why: `In B the ${PARTS2[answer].toLowerCase()} ${answer === "hatC" ? "were" : "was"} ${amt} dB louder.`
+    };
+  }
+  function cleanEars(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    for (const k of EAR_KINDS) {
+      const r = raw[k.id];
+      if (!r || typeof r !== "object") continue;
+      const best = Number.isInteger(r.best) && r.best >= 0 && r.best <= RUN_LENGTH ? r.best : 0;
+      const step = Number.isInteger(r.step) && r.step >= 0 && r.step < k.steps.length ? r.step : 0;
+      out[k.id] = { best, step };
+    }
+    return out;
+  }
+  function afterRun(ears, kindId, score) {
+    const k = kindById(kindId);
+    const cur = cleanEars(ears)[kindId] || { best: 0, step: 0 };
+    const step = score >= 4 ? Math.min(k.steps.length - 1, cur.step + 1) : score <= 2 ? Math.max(0, cur.step - 1) : cur.step;
+    return { ...cleanEars(ears), [kindId]: { best: Math.max(cur.best, score), step } };
+  }
+
+  // js/studio/views/mix.js
+  var mixExt = (ws) => ws.ext && ws.ext.mix && typeof ws.ext.mix === "object" && !Array.isArray(ws.ext.mix) ? ws.ext.mix : {};
+  var withMix = (ws, patch) => ({ ...ws, ext: { ...ws.ext || {}, mix: { ...mixExt(ws), ...patch } } });
+  var doneOf = (ws) => cleanDone(mixExt(ws).done);
+  function missionsView(main) {
+    const done = new Set(doneOf(app.ws));
+    main.append(h(
+      "article",
+      { class: "missions" },
+      h("h1", { tabindex: "-1" }, "Client missions"),
+      knobsSays("BEEP. Artists bring me rough mixes with a note. Fix the mix on the desk, then check it. I only score what can be measured, and I show you the numbers. How it sounds beyond that is your call."),
+      h("p", { class: "progress-line", "data-missions-done": String(done.size) }, `Studio reputation: ${done.size} of ${MISSIONS.length} clients happy.`),
+      h("ol", { class: "session-grid" }, MISSIONS.map((m) => h(
+        "li",
+        { class: ["session-card", done.has(m.id) ? "done" : ""], "data-mission": m.id },
+        h("h2", null, h("a", { href: `#/mission/${m.id}` }, m.artist), done.has(m.id) ? h("span", { class: "done-mark" }, " \u2713 Happy") : h("span", { class: "todo-mark muted" }, " Waiting")),
+        h("p", { class: "small muted" }, `Fictional ${m.role}`),
+        h("p", null, `\u201C${m.note}\u201D`)
+      ))),
+      h("p", { class: "small muted" }, "Missions use their own short loop and never change your songs or beats."),
+      h("p", null, h("a", { class: "btn", href: "#/ears" }, "Train your ears: Golden Ears"))
+    ));
+  }
+  function missionView(id, main) {
+    const m = missionById(id);
+    const rough = roughMix(m);
+    let mine = rough;
+    let stamp = 0;
+    const doc = createDoc({ get: () => mine, set: (c) => {
+      mine = c;
+      stamp++;
+    } });
+    const used2 = [...new Set(getPattern(rough, rough.main).events.map((e) => e.track))];
+    const strips = h("div", { class: "strips mission-strips", "data-mission-strips": "" });
+    const results = h("ul", { class: "mix-results", "aria-live": "polite", "data-mix-results": "" });
+    const verdict = h("p", { class: "stars", "aria-live": "polite", "data-mix-verdict": "" });
+    const slider = (label, attrs, onSet) => h(
+      "label",
+      { class: "slider" },
+      h("span", { class: "small" }, label),
+      h("input", { type: "range", ...attrs, on: { change: (e) => onSet(Number(e.target.value)) } })
+    );
+    function renderStrips() {
+      const focused = document.activeElement && strips.contains(document.activeElement) ? document.activeElement.dataset.ctl : null;
+      fill(strips, ...used2.map((tid) => {
+        const t = getTrack(mine, tid);
+        const name = TRACK_LABELS[tid];
+        const pan = Math.round(t.pan * 100);
+        const panTxt2 = pan === 0 ? "center" : `${Math.abs(pan)}% ${pan < 0 ? "left" : "right"}`;
+        const kickLen = tid === "kick" && SOUNDS[t.sound].params.decay ? resolveParams(t.sound, t.params).decay : null;
+        return h(
+          "div",
+          { class: ["strip", `lane-${tid}`, t.mute ? "muted" : ""], "data-strip": tid },
+          h("span", { class: "strip-name" }, name),
+          slider(
+            `Level ${Math.round(t.level * 100)}`,
+            { min: "0", max: "100", step: "1", value: String(Math.round(t.level * 100)), "data-ctl": `level-${tid}`, "data-level": tid, "aria-label": `${name} level`, "aria-valuetext": `${Math.round(t.level * 100)} percent` },
+            (v) => doc.apply((x) => setTrack(x, tid, { level: v / 100 }))
+          ),
+          slider(
+            `Pan ${panTxt2}`,
+            { min: "-100", max: "100", step: "5", value: String(pan), "data-ctl": `pan-${tid}`, "data-pan": tid, "aria-label": `${name} pan`, "aria-valuetext": panTxt2 },
+            (v) => doc.apply((x) => setTrack(x, tid, { pan: v / 100 }))
+          ),
+          kickLen !== null ? slider(
+            `Length ${kickLen.toFixed(2)} s`,
+            { min: "0.08", max: "1.5", step: "0.01", value: String(kickLen), "data-ctl": "kick-length", "data-kick-length": "", "aria-label": "Kick length in seconds", "aria-valuetext": `${kickLen.toFixed(2)} seconds` },
+            (v) => doc.apply((x) => setTrack(x, "kick", { params: { decay: v } }))
+          ) : null,
+          h("button", {
+            type: "button",
+            class: ["chip", t.mute ? "active" : ""],
+            "aria-pressed": t.mute ? "true" : "false",
+            "data-ctl": `mute-${tid}`,
+            "data-mute": tid,
+            "aria-label": `Mute ${name}`,
+            on: { click: () => doc.apply((x) => setTrack(x, tid, { mute: !t.mute })) }
+          }, t.mute ? "Muted" : "Mute")
+        );
+      }));
+      if (focused) {
+        const el = strips.querySelector(`[data-ctl="${focused}"]`);
+        if (el) el.focus();
+      }
+    }
+    doc.onChange(() => {
+      renderStrips();
+      fill(results);
+      verdict.textContent = "";
+    });
+    function check() {
+      const j = judgeMix(m, mine);
+      fill(results, ...j.results.map((r) => h("li", { class: r.ok ? "ok" : "warn", "data-ok": r.ok ? "yes" : "no" }, `${r.ok ? "\u2713" : "\u2717"} ${r.text}`)));
+      verdict.textContent = j.pass ? `${m.artist}: \u201C${m.react}\u201D` : `Not there yet. ${m.tip}`;
+      verdict.dataset.pass = j.pass ? "yes" : "no";
+      if (j.pass && !doneOf(app.ws).includes(m.id)) {
+        update((ws) => withMix(ws, { done: [...doneOf(ws), m.id] }));
+        toast(`\u2605 ${m.artist} is happy with the mix`);
+      }
+      announce(`${j.pass ? "Mix passes." : "Mix does not pass yet."} ${j.results.map((r) => r.text).join(" ")}`);
+    }
+    const tr = transport({ label: "Play my mix", getCreation: () => mine, getPatternId: () => mine.main, editStamp: () => stamp });
+    const wrap = h("article", { class: "mission" });
+    wrap.addEventListener("audiofail", () => {
+      if (!wrap.querySelector("[data-nosound]")) verdict.before(h("div", { "data-nosound": "" }, audioProblemNote(null)));
+    });
+    const done = doneOf(app.ws).includes(m.id);
+    wrap.append(
+      h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: "#/missions" }, "Client missions"), ` \u203A ${m.artist}`),
+      h("h1", { tabindex: "-1" }, `Mission: ${m.artist}`),
+      h("blockquote", { class: "client-note", "data-client-note": "" }, h("p", null, `\u201C${m.note}\u201D`), h("p", { class: "small muted" }, `${m.artist}, a fictional ${m.role}`)),
+      h("p", { class: "small muted" }, done ? "\u2713 You already fixed this one. Mix it again any time." : "Fix it with the faders, then press Check the mix."),
+      h("div", { class: "toolbar" }, exampleButton({ label: "Hear the rough mix", getCreation: () => rough, loops: 2, key: `rough-${m.id}` }), h("span", { class: "small" }, "Yours:"), tr),
+      h("section", { class: "panel mixer-panel", "aria-labelledby": "mmx-h" }, h("h2", { id: "mmx-h" }, "Mixing desk"), strips),
+      h(
+        "div",
+        { class: "toolbar" },
+        button("Check the mix", check, { class: "btn primary", "data-action": "mix-check" }),
+        button("\u21B6 Undo", () => doc.undo(), { class: "btn" }),
+        button("Back to the rough mix", () => doc.apply(() => rough), { class: "btn", "data-action": "mix-reset" })
+      ),
+      results,
+      verdict,
+      h("p", null, h("a", { class: "btn", href: "#/missions" }, "All missions"))
+    );
+    main.append(wrap);
+    renderStrips();
+  }
+  function earsView(main) {
+    const ears = cleanEars(mixExt(app.ws).ears);
+    main.append(h(
+      "article",
+      { class: "ears" },
+      h("h1", { tabindex: "-1" }, "Golden Ears"),
+      knobsSays("BEEP. Engineers train their ears like players train their hands. Five quick questions a run. Do well and the next run gets harder; miss a lot and it gets easier. Keep the volume comfortable."),
+      h("ol", { class: "session-grid" }, EAR_KINDS.map((k) => {
+        const r = ears[k.id];
+        return h(
+          "li",
+          { class: "session-card", "data-ears-kind": k.id },
+          h("h2", null, h("a", { href: `#/ears/${k.id}` }, k.title)),
+          h("p", null, k.how),
+          h("p", { class: "small muted", "data-ears-best": k.id }, r ? `Best: ${r.best} of ${RUN_LENGTH}. Level ${r.step + 1} of ${k.steps.length} (${k.steps[r.step]} ${k.unit}).` : `Not tried yet. Starts at ${k.steps[0]} ${k.unit}.`)
+        );
+      })),
+      h("p", null, h("a", { class: "btn", href: "#/missions" }, "Client missions"))
+    ));
+  }
+  function earsRunView(kindId, main) {
+    const k = kindById(kindId);
+    const step = (cleanEars(mixExt(app.ws).ears)[k.id] || { step: 0 }).step;
+    let n = 0;
+    let score = 0;
+    const body = h("div", { "data-ears-run": k.id });
+    const wrap = h(
+      "article",
+      { class: "ears" },
+      h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: "#/ears" }, "Golden Ears"), ` \u203A ${k.title}`),
+      h("h1", { tabindex: "-1" }, `Golden Ears: ${k.title}`),
+      h("p", { class: "lede" }, `${k.how} Level ${step + 1} of ${k.steps.length}: ${k.steps[step]} ${k.unit}.`),
+      body
+    );
+    wrap.addEventListener("audiofail", () => {
+      if (!wrap.querySelector("[data-nosound]")) body.before(h("div", { "data-nosound": "" }, audioProblemNote(null), h("p", { class: "small" }, "Golden Ears needs sound, so answers open once the clips play.")));
+    });
+    function ask() {
+      const q = makeQuestion(k.id, step, Math.random, n);
+      const heard = /* @__PURE__ */ new Set();
+      const feedback = h("p", { class: "stars", "aria-live": "polite", "data-ears-feedback": "" });
+      const choices = q.choices.map(([id, label]) => button(label, () => answer(id), { class: "btn", "data-answer": id, disabled: true }));
+      const gate = h("p", { class: "small muted", "data-ears-heard": "no" }, q.clips.length > 1 ? `Hear ${q.clips.map(([l]) => l).join(" and ")} to the end, then answer.` : "Hear it to the end, then answer.");
+      const clips = q.clips.map(([label, c], i) => exampleButton({
+        label: `Hear ${label}`,
+        getCreation: () => c,
+        loops: 1,
+        key: `ears-${n}-${i}`,
+        onHeard: () => {
+          heard.add(i);
+          if (heard.size === q.clips.length) {
+            choices.forEach((b) => {
+              b.disabled = false;
+            });
+            gate.dataset.earsHeard = "yes";
+            gate.textContent = "Now answer. You can listen again first.";
+          }
+        }
+      }));
+      function answer(id) {
+        const right = id === q.answer;
+        if (right) score++;
+        choices.forEach((b) => {
+          b.disabled = true;
+        });
+        feedback.textContent = `${right ? "\u2713 Right!" : "\u2717 Not quite."} ${q.why}`;
+        feedback.dataset.right = right ? "yes" : "no";
+        announce(feedback.textContent);
+        n++;
+        body.append(n < RUN_LENGTH ? button("Next question", ask, { class: "btn primary", "data-action": "ears-next" }) : finishBtn());
+      }
+      fill(
+        body,
+        h("p", { "data-ears-q": String(n + 1) }, `Question ${n + 1} of ${RUN_LENGTH}`),
+        h("div", { class: "toolbar" }, ...clips),
+        gate,
+        h("div", { class: "row", role: "group", "aria-label": "Your answer" }, ...choices),
+        feedback
+      );
+    }
+    const finishBtn = () => button("See my score", finish3, { class: "btn primary", "data-action": "ears-finish" });
+    function finish3() {
+      update((ws) => withMix(ws, { ears: afterRun(mixExt(ws).ears, k.id, score) }));
+      const next = cleanEars(mixExt(app.ws).ears)[k.id].step;
+      const msg = `${score} of ${RUN_LENGTH} right.${next > step ? " Next run is harder." : next < step ? " Next run is a little easier." : ""}`;
+      fill(
+        body,
+        h("p", { class: "stars", "data-ears-score": String(score) }, msg),
+        h("div", { class: "toolbar" }, h("a", { class: "btn primary", href: `#/ears/${k.id}?again=${Date.now()}` }, "Another run"), h("a", { class: "btn", href: "#/ears" }, "All Golden Ears"))
+      );
+      announce(msg);
+    }
+    main.append(wrap);
+    ask();
+  }
+
   // js/studio/router.js
   var scope = null;
   var flash = null;
+  function redirect(to, message) {
+    flash = message;
+    location.replace(to);
+  }
   function resolve(main) {
     if (scope) scope.dispose();
     engine.stop();
@@ -7035,6 +7461,22 @@
       if (a === "songs") return finish2(main, () => songsView(main));
       if (a === "sessions") return finish2(main, () => sessionsView(main));
       if (a === "song" && b) return finish2(main, () => deskView(b, main));
+      if (a === "missions") return finish2(main, () => missionsView(main));
+      if (a === "mission" && b) {
+        if (!missionById(b)) {
+          redirect("#/missions", "That mission does not exist.");
+          return void 0;
+        }
+        return finish2(main, () => missionView(b, main));
+      }
+      if (a === "ears" && !b) return finish2(main, () => earsView(main));
+      if (a === "ears") {
+        if (!kindById(b)) {
+          redirect("#/ears", "That Golden Ears round does not exist.");
+          return void 0;
+        }
+        return finish2(main, () => earsRunView(b, main));
+      }
       if (a === "data") return finish2(main, () => dataView(main));
       if (a === "settings") return finish2(main, () => settingsView(main));
       if (a === "privacy") return finish2(main, () => privacyView(main));

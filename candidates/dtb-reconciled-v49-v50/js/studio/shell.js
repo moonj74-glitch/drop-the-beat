@@ -6,7 +6,7 @@ import { saveStatusText } from '../ui/shell.js';
 import { pageLink } from '../ui/leave.js';
 import { svg, s } from '../ui/art.js';
 
-const NAV = [['#/', 'Studio'], ['#/new', 'New song'], ['#/songs', 'Songs'], ['#/sessions', 'Sessions'], ['#/data', 'Save codes'], ['#/settings', 'Settings']];
+const NAV = [['#/', 'Studio'], ['#/new', 'New song'], ['#/songs', 'Songs'], ['#/sessions', 'Sessions'], ['#/missions', 'Missions'], ['#/ears', 'Golden Ears'], ['#/data', 'Save codes'], ['#/settings', 'Settings']];
 
 function logo() {
   return svg('0 0 32 32', [
@@ -48,7 +48,7 @@ export function buildStudioShell(root) {
     actions.replaceChildren(...kids);
     for (const a of header.querySelectorAll('[data-nav]')) {
       const here = location.hash || '#/';
-      const on = a.dataset.nav === '#/' ? here === '#/' || here === '#' : here.startsWith(a.dataset.nav) || (a.dataset.nav === '#/songs' && here.startsWith('#/song/'));
+      const on = a.dataset.nav === '#/' ? here === '#/' || here === '#' : here.startsWith(a.dataset.nav) || (a.dataset.nav === '#/songs' && here.startsWith('#/song/')) || (a.dataset.nav === '#/missions' && here.startsWith('#/mission/'));
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     }
   };

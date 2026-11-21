@@ -12,6 +12,9 @@ import { SHARE_PREFIX } from '../core/codes.js';
 import { studioHome, songsView, sessionsView } from './views/home.js';
 import { wizardView } from './views/wizard.js';
 import { deskView } from './views/desk.js';
+import { missionsView, missionView, earsView, earsRunView } from './views/mix.js';
+import { missionById } from './missions.js';
+import { kindById } from './ears.js';
 
 let scope = null;
 let flash = null;
@@ -44,6 +47,10 @@ export function resolve(main) {
     if (a === 'songs') return finish(main, () => songsView(main));
     if (a === 'sessions') return finish(main, () => sessionsView(main));
     if (a === 'song' && b) return finish(main, () => deskView(b, main));
+    if (a === 'missions') return finish(main, () => missionsView(main));
+    if (a === 'mission' && b) { if (!missionById(b)) { redirect('#/missions', 'That mission does not exist.'); return undefined; } return finish(main, () => missionView(b, main)); }
+    if (a === 'ears' && !b) return finish(main, () => earsView(main));
+    if (a === 'ears') { if (!kindById(b)) { redirect('#/ears', 'That Golden Ears round does not exist.'); return undefined; } return finish(main, () => earsRunView(b, main)); }
     if (a === 'data') return finish(main, () => dataView(main));
     if (a === 'settings') return finish(main, () => settingsView(main));
     if (a === 'privacy') return finish(main, () => privacyView(main));

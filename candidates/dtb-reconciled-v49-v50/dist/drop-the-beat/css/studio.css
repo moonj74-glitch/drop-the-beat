@@ -134,3 +134,9 @@ html[data-module="studio"] body { background: radial-gradient(1200px 600px at 50
   .strips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .knobs-says .bubble { max-width: none; }
 }
+.client-note { margin: .6rem 0; padding: .5rem .9rem; border-left: 4px solid var(--accent); background: var(--panel-2); border-radius: var(--radius); }
+.client-note p { margin: .2rem 0; }
+.mix-results { list-style: none; padding: 0; margin: .5rem 0; }
+.mix-results li { margin: .2rem 0; }
+.mix-results li.warn { font-weight: 600; }
+.mission-strips { display: flex; flex-wrap: wrap; gap: .6rem; }
