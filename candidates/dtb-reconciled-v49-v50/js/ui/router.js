@@ -10,6 +10,8 @@ import { machineView } from './views/machine.js';
 import { runStep, lessonOverview, stopOverview } from './views/lesson.js';
 import { createHub, beatView, studioView, libraryView, listenView, sharedView } from './views/create.js';
 import { dataView } from './views/data.js';
+import { matchListView, matchRoundView } from './views/match.js';
+import { roundById, roundOpen, cleanBest } from '../core/match.js';
 import { settingsView, privacyView, aboutView, helpView } from './views/info.js';
 import { canEnterStep, furthestStep, chicagoUnlocked } from '../core/progress.js';
 import { lessonOf } from '../content/curriculum.js';
@@ -68,6 +70,11 @@ export function resolve(main) {
         return finish(main, () => runStep('stop/chicago', main));
       }
       return finish(main, () => stopOverview(b, main));
+    }
+    if (a === 'match') {
+      if (b && !roundById(b)) return redirect('#/match', 'That Groove Match round does not exist.');
+      if (b && !roundOpen(b, cleanBest(app.ws.ext && app.ws.ext.match && app.ws.ext.match.best))) return redirect('#/match', 'That round opens after you earn a star in the round before it.');
+      return finish(main, () => (b ? matchRoundView(b, main) : matchListView(main)));
     }
     if (a === 'create') return finish(main, () => createHub(main));
     if (a === 'beat' && b) return finish(main, () => beatView(b, main));

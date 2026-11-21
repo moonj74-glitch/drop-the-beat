@@ -3567,7 +3567,7 @@
   }
 
   // js/ui/shell.js
-  var NAV = [["#/", "Beat machine"], ["#/map", "Learn"], ["#/create", "Free Create"], ["#/library", "Library"], ["#/data", "Save codes"], ["#/settings", "Settings"]];
+  var NAV = [["#/", "Beat machine"], ["#/map", "Learn"], ["#/match", "Groove Match"], ["#/create", "Free Create"], ["#/library", "Library"], ["#/data", "Save codes"], ["#/settings", "Settings"]];
   function applySettings() {
     if (!app.ws) return;
     const s2 = app.ws.settings;
@@ -6818,7 +6818,7 @@
       exampleButton({ label: "Hear now", getCreation: current, loops: 2, compact: true, key: "ab-now" })
     );
     const showResult = h("div", { class: "show-result", "aria-live": "polite", "data-show-result": "" });
-    const bestOf = () => {
+    const bestOf2 = () => {
       const b = machineExt(app.ws).bestShow;
       return Number.isInteger(b) && b >= 0 && b <= 100 ? b : null;
     };
@@ -6836,7 +6836,7 @@
         showDone = true;
         const r = readGroove(current());
         const re = showReaction(r);
-        const best = bestOf();
+        const best = bestOf2();
         const isBest = r.total > 0 && (best === null || r.energy > best);
         if (isBest) update((ws) => withMachine(ws, { bestShow: r.energy }));
         fill(
@@ -6859,7 +6859,7 @@
       crowdHas,
       compare,
       crowdIdea,
-      h("div", { class: "row small-gap show-row" }, showBtn, bestOf() !== null ? h("span", { class: "small muted", "data-best-show": "" }, `Best show: ${bestOf()}/100`) : null),
+      h("div", { class: "row small-gap show-row" }, showBtn, bestOf2() !== null ? h("span", { class: "small muted", "data-best-show": "" }, `Best show: ${bestOf2()}/100`) : null),
       showResult
     );
     function renderCrowd() {
@@ -7057,6 +7057,7 @@
       "nav",
       { class: "machine-links", "aria-label": "More" },
       h("a", { class: "btn", href: "#/map", "data-link": "learn" }, "Learn: lessons and map"),
+      h("a", { class: "btn", href: "#/match", "data-link": "match" }, "Groove Match: rebuild beats by ear"),
       h("a", { class: "btn", href: "#/library", "data-link": "library" }, "My library"),
       h("a", { class: "btn", href: "#/data", "data-link": "data" }, "Save codes and export"),
       getId ? h("a", { class: "btn", href: "#/create", "data-link": "editor", on: { click: toEditor } }, "Full editor (swing, mixer, bass, songs)") : null,
@@ -8851,9 +8852,9 @@
     const tr = transport({ label: `${block.label}: play mine`, getCreation: () => s2.creation, getPatternId: () => s2.creation.main, editStamp: doc.stamp });
     const grid = melodyGrid({ getCreation: () => s2.creation, apply: doc.apply, getPatternId: () => s2.creation.main, stepTicks: EIGHTH, transportId: tr._id, hint: () => hint, label: block.label });
     const fb = h("p", { class: "feedback", "aria-live": "polite" });
-    const targetCells = stepsToCells(block.target.map((x) => x[0]), block.target.map((x) => x[1]));
+    const targetCells2 = stepsToCells(block.target.map((x) => x[0]), block.target.map((x) => x[1]));
     const update2 = () => {
-      const cmp = compareCells(targetCells, laneCells(getPattern(s2.creation, s2.creation.main), "melody", EIGHTH, { pitched: true }));
+      const cmp = compareCells(targetCells2, laneCells(getPattern(s2.creation, s2.creation.main), "melody", EIGHTH, { pitched: true }));
       s2.exact = cmp.exact;
       fb.textContent = feedbackText(cmp, { pitched: true });
       fb.classList.toggle("ok", cmp.exact);
@@ -8862,7 +8863,7 @@
     };
     doc.onChange(update2);
     const hintBtn = button("Hint (free)", () => {
-      const hnt = hintFor(targetCells, laneCells(getPattern(s2.creation, s2.creation.main), "melody", EIGHTH, { pitched: true }));
+      const hnt = hintFor(targetCells2, laneCells(getPattern(s2.creation, s2.creation.main), "melody", EIGHTH, { pitched: true }));
       if (!hnt) return;
       const [stepStr, midiStr] = hnt.cell.split(":");
       hint = { step: Number(stepStr), midi: Number(midiStr) };
@@ -9774,6 +9775,242 @@
     });
   }
 
+  // js/ui/views/match.js
+  init_app();
+  init_build();
+  init_model();
+  init_constants();
+
+  // js/core/match.js
+  init_constants();
+  var E83 = [1, 3, 5, 7, 9, 11, 13, 15];
+  var FOUR = [1, 5, 9, 13];
+  var MATCH_LEVELS = Object.freeze([
+    { id: "warmup", title: "Warm-up ears", rounds: [
+      { id: "pulse", title: "The pulse", tempo: 100, lanes: { kick: FOUR } },
+      { id: "backbeat", title: "Kick and snare", tempo: 96, lanes: { kick: [1, 9], snare: [5, 13] } },
+      { id: "hats", title: "Add the hats", tempo: 96, lanes: { kick: [1, 9], snare: [5, 13], hatC: E83 } },
+      { id: "pickup", title: "The pickup kick", tempo: 90, lanes: { kick: [1, 8, 11], snare: [5, 13] } }
+    ] },
+    { id: "detective", title: "Groove detective", rounds: [
+      { id: "house", title: "Four on the floor", tempo: 122, lanes: { kick: FOUR, clap: [5, 13], hatO: [3, 7, 11, 15] } },
+      { id: "halftime", title: "Half-time", tempo: 140, lanes: { kick: [1, 12], snare: [9], hatC: E83 } },
+      { id: "clave", title: "Clave and kick", tempo: 100, lanes: { perc: CLAVE.son32, kick: [1, 9] }, sounds: { perc: "dtb.clave.v1" } },
+      { id: "dembow", title: "Dembow", tempo: 96, lanes: { kick: FOUR, snare: [4, 7, 12, 15] } }
+    ] },
+    { id: "master", title: "Master ears", rounds: [
+      { id: "funk", title: "Funk", tempo: 100, lanes: { kick: [1, 3, 8, 11], snare: [5, 10, 13], hatC: E83 } },
+      { id: "trap", title: "Trap hats", tempo: 140, lanes: { kick: [1, 8, 11], snare: [9], hatC: [1, 3, 5, 7, 9, 11, 13, 14, 15, 16] } },
+      { id: "afro", title: "Afro groove", tempo: 102, lanes: { kick: [1, 6, 9, 14], snare: [5, 13], perc: [3, 7, 11, 15] } },
+      { id: "rumba", title: "2-3 clave", tempo: 100, lanes: { perc: CLAVE.rumba23, kick: [1, 9], hatC: [3, 7, 11, 15] }, sounds: { perc: "dtb.clave.v1" } }
+    ] }
+  ]);
+  var MATCH_ROUNDS = Object.freeze(MATCH_LEVELS.flatMap((l) => l.rounds.map((r) => ({ ...r, level: l.id }))));
+  var roundById = (id) => MATCH_ROUNDS.find((r) => r.id === id) || null;
+  var roundLanes = (round) => Object.keys(round.lanes);
+  function targetCells(round) {
+    const out = /* @__PURE__ */ new Set();
+    for (const [t, steps2] of Object.entries(round.lanes)) for (const s2 of steps2) out.add(`${t}:${s2}`);
+    return out;
+  }
+  function playerCells(pattern, tracks) {
+    const out = /* @__PURE__ */ new Set();
+    for (const e of pattern.events) {
+      if (!tracks.includes(e.track)) continue;
+      out.add(e.on % SIXTEENTH ? `${e.track}:off${e.on}` : `${e.track}:${e.on / SIXTEENTH + 1}`);
+    }
+    return out;
+  }
+  function compareRound(round, pattern) {
+    const tracks = roundLanes(round);
+    const target = targetCells(round);
+    const player = playerCells(pattern, tracks);
+    let inter = 0;
+    for (const c of player) if (target.has(c)) inter++;
+    const union = target.size + player.size - inter;
+    const lanes = tracks.map((t) => {
+      const tc = [...target].filter((c) => c.startsWith(`${t}:`));
+      const pc = [...player].filter((c) => c.startsWith(`${t}:`));
+      const inPlace = pc.filter((c) => target.has(c)).length;
+      return { track: t, inPlace, missing: tc.length - inPlace, extra: pc.length - inPlace, of: tc.length };
+    });
+    return { accuracy: union ? inter / union : 0, exact: lanes.every((l) => !l.missing && !l.extra), lanes };
+  }
+  function starsFor(cmp, hints) {
+    if (cmp.exact) return Math.max(1, 3 - hints);
+    const base = cmp.accuracy >= 0.75 ? 2 : cmp.accuracy >= 0.5 ? 1 : 0;
+    return Math.max(0, base - hints);
+  }
+  function cleanBest(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    for (const r of MATCH_ROUNDS) {
+      const v = raw[r.id];
+      if (Number.isInteger(v) && v >= 1 && v <= 3) out[r.id] = v;
+    }
+    return out;
+  }
+  function roundOpen(id, best) {
+    const i = MATCH_ROUNDS.findIndex((r) => r.id === id);
+    return i === 0 || i > 0 && (best[MATCH_ROUNDS[i - 1].id] || 0) >= 1;
+  }
+  var totalStars = (best) => Object.values(best).reduce((a, b) => a + b, 0);
+
+  // js/ui/views/match.js
+  var matchExt = (ws) => ws.ext && ws.ext.match && typeof ws.ext.match === "object" ? ws.ext.match : {};
+  var bestOf = (ws) => cleanBest(matchExt(ws).best);
+  var starText = (n) => "\u2605".repeat(n) + "\u2606".repeat(3 - n);
+  function matchListView(main) {
+    const best = bestOf(app.ws);
+    main.append(h(
+      "article",
+      { class: "match" },
+      h(
+        "header",
+        null,
+        h("h1", { tabindex: "-1" }, "Groove Match"),
+        h("p", { class: "lede" }, "Listen to a groove, then rebuild it on the grid by ear. An exact match earns 3 stars. Every round can be tried again as often as you like."),
+        h("p", { "data-match-total": "" }, `Stars: ${totalStars(best)} of ${MATCH_ROUNDS.length * 3}`)
+      ),
+      ...MATCH_LEVELS.map((l) => h(
+        "section",
+        { class: "match-level", "aria-label": l.title },
+        h("h2", null, l.title),
+        h("ol", { class: "match-rounds" }, l.rounds.map((r) => {
+          const open = roundOpen(r.id, best);
+          const n = best[r.id] || 0;
+          return h("li", null, open ? h("a", { class: "btn", href: `#/match/${r.id}`, "data-round": r.id }, `${r.title} \xB7 `, h("span", { "aria-label": `${n} of 3 stars` }, starText(n))) : h("span", { class: "btn locked", "aria-disabled": "true", "data-round": r.id }, `${r.title} \u{1F512}`));
+        }))
+      )),
+      h("p", { class: "small muted" }, "Earn at least one star in a round to open the next. Groove Match never changes your saved beats or your lessons."),
+      h("nav", { class: "machine-links", "aria-label": "More" }, h("a", { class: "btn", href: "#/" }, "Back to the beat machine"))
+    ));
+  }
+  function matchRoundView(id, main) {
+    const round = roundById(id);
+    const tracks = roundLanes(round);
+    const target = buildCreation({ tempo: round.tempo, sounds: round.sounds || {}, lanes: round.lanes }, { seed: `match/${round.id}` });
+    let mine = buildCreation({ tempo: round.tempo, sounds: round.sounds || {} }, { seed: `match/${round.id}/mine` });
+    let stamp = 0;
+    let heard = false;
+    const hinted = /* @__PURE__ */ new Set();
+    const doc = createDoc({ get: () => mine, set: (c) => {
+      mine = c;
+      stamp++;
+    } });
+    const fb = h("div", { class: "feedback", "aria-live": "polite", "data-match-feedback": "" });
+    const result = h("p", { class: "stars", "aria-live": "polite", "data-match-stars": "" });
+    const checkBtn = button("Check my groove", check, { class: "btn primary", "data-action": "match-check", disabled: true });
+    const heardNote = h("p", { class: "small muted", "data-match-heard": "no" }, "Hear the target to the end first, then check.");
+    const targetBtn = exampleButton({
+      label: "Hear the target",
+      getCreation: () => target,
+      loops: 2,
+      key: `match-${id}`,
+      onHeard: () => {
+        if (heard) return;
+        heard = true;
+        checkBtn.disabled = false;
+        heardNote.dataset.matchHeard = "yes";
+        heardNote.textContent = "Now rebuild it. Play yours to compare, then check.";
+      }
+    });
+    const tr = transport({ label: "Play my groove", getCreation: () => mine, getPatternId: () => mine.main, editStamp: () => stamp });
+    const wrap = h("article", { class: "match" });
+    wrap.addEventListener("audiofail", () => {
+      if (!wrap.querySelector("[data-match-nosound]")) heardNote.after(h("div", { "data-match-nosound": "" }, audioProblemNote(null), h("p", { class: "small" }, "Groove Match needs sound, so stars can only be earned once the target plays.")));
+    });
+    const gridWrap = h("div");
+    const buildGrid = () => gridWrap.replaceChildren(stepGrid({
+      getCreation: () => mine,
+      apply: doc.apply,
+      getPatternId: () => mine.main,
+      lanes: tracks.map((t) => ({ track: t, kind: "drum" })),
+      stepTicks: SIXTEENTH,
+      transportId: tr._id,
+      percSelect: false
+    }));
+    doc.onChange(() => {
+      buildGrid();
+      result.textContent = "";
+    });
+    const hintRow = h("div", { class: "row small-gap", role: "group", "aria-label": "Hints: each shows one lane" });
+    function renderHints() {
+      fill(
+        hintRow,
+        h("span", { class: "small" }, "Stuck? Show one lane (costs a star):"),
+        ...tracks.map((t) => button(hinted.has(t) ? `${TRACK_LABELS[t]} shown` : `Show ${TRACK_LABELS[t]}`, () => reveal(t), { class: "btn tiny", "data-hint": t, disabled: hinted.has(t) }))
+      );
+    }
+    function reveal(t) {
+      hinted.add(t);
+      const steps2 = round.lanes[t];
+      doc.apply((c) => withPattern(c, c.main, (p) => ({
+        ...p,
+        events: [...p.events.filter((e) => e.track !== t), ...steps2.map((s2) => ({ track: t, on: (s2 - 1) * SIXTEENTH, gate: SIXTEENTH, vel: 100 }))]
+      })));
+      renderHints();
+      announce(`${TRACK_LABELS[t]} lane shown.`);
+    }
+    function check() {
+      if (!heard) return;
+      const cmp = compareRound(round, getPattern(mine, mine.main));
+      const stars = starsFor(cmp, hinted.size);
+      fill(fb, ...cmp.lanes.map((l) => h(
+        "p",
+        { "data-lane-feedback": l.track },
+        !l.missing && !l.extra ? `\u2713 ${TRACK_LABELS[l.track]}: all ${l.of} in place.` : `${TRACK_LABELS[l.track]}: ${l.inPlace} of ${l.of} in place${l.missing ? `, ${l.missing} missing` : ""}${l.extra ? `, ${l.extra} extra` : ""}.`
+      )));
+      result.textContent = cmp.exact ? `Exact match! ${starText(stars)}` : stars ? `Close! ${starText(stars)} (${Math.round(cmp.accuracy * 100)}% match). Fix the lanes above for more stars.` : `${Math.round(cmp.accuracy * 100)}% match. Listen again and try.`;
+      const before = bestOf(app.ws)[round.id] || 0;
+      if (stars > before) {
+        update((ws) => ({ ...ws, ext: { ...ws.ext || {}, match: { ...matchExt(ws), best: { ...bestOf(ws), [round.id]: stars } } } }));
+        toast(`\u2605 ${round.title}: ${stars} star${stars === 1 ? "" : "s"}`);
+      }
+      announce(result.textContent);
+      renderNext();
+    }
+    const nextWrap = h("p");
+    function renderNext() {
+      const i = MATCH_ROUNDS.findIndex((r) => r.id === id);
+      const next = MATCH_ROUNDS[i + 1];
+      fill(nextWrap, next && roundOpen(next.id, bestOf(app.ws)) ? h("a", { class: "btn", href: `#/match/${next.id}`, "data-action": "match-next" }, `Next round: ${next.title}`) : null);
+    }
+    const best = bestOf(app.ws)[round.id] || 0;
+    wrap.append(
+      h(
+        "header",
+        null,
+        h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: "#/match" }, "Groove Match"), ` \u203A ${round.title}`),
+        h("h1", { tabindex: "-1" }, `Groove Match: ${round.title}`),
+        h("p", { class: "lede" }, `${round.tempo} BPM. Lanes in this groove: ${tracks.map((t) => TRACK_LABELS[t]).join(", ")}.`),
+        h("p", { class: "small muted" }, best ? `Your best: ${starText(best)}` : "Not tried yet.")
+      ),
+      stage(),
+      h("div", { class: "toolbar" }, targetBtn, h("span", { class: "small" }, "Yours:"), tr),
+      heardNote,
+      gridWrap,
+      hintRow,
+      h(
+        "div",
+        { class: "toolbar" },
+        checkBtn,
+        button("\u21B6 Undo", () => doc.undo(), { class: "btn" }),
+        // Lanes already shown stay counted for this visit, so Start over and Undo can't erase a hint.
+        button("Start over", () => {
+          if (doc.apply((c) => getPattern(c, c.main).events.length ? withPattern(c, c.main, (p) => ({ ...p, events: [] })) : c)) fill(fb);
+        }, { class: "btn", "data-action": "match-reset" })
+      ),
+      fb,
+      result,
+      nextWrap
+    );
+    main.append(wrap);
+    buildGrid();
+    renderHints();
+    renderNext();
+  }
+
   // js/ui/views/info.js
   init_app();
   init_engine();
@@ -9930,6 +10167,10 @@
         "DJ Penny's challenges sit under the beat machine: 24 in three levels. A challenge counts when one of your edits meets it. Meet six in a level to open the next."
       ),
       sec(
+        "Groove Match",
+        "Groove Match (in the menu) trains your ears. Hear a groove to the end, rebuild it on the grid, then press Check: each lane tells you what is in place, missing or extra. An exact match earns 3 stars. Stuck? Show one lane, for one star less. Earn a star to open the next round; try any round as often as you like."
+      ),
+      sec(
         "Learn",
         "Six lessons teach rhythm, melody, bass, chords, sound and songs, step by step. Three stops visit the Bronx, Havana and Chicago, places where rhythms changed music. The guides there are made-up characters; the history is checked against sources (see About and sources)."
       ),
@@ -10002,6 +10243,11 @@
           return finish2(main, () => runStep("stop/chicago", main));
         }
         return finish2(main, () => stopOverview(b, main));
+      }
+      if (a === "match") {
+        if (b && !roundById(b)) return redirect("#/match", "That Groove Match round does not exist.");
+        if (b && !roundOpen(b, cleanBest(app.ws.ext && app.ws.ext.match && app.ws.ext.match.best))) return redirect("#/match", "That round opens after you earn a star in the round before it.");
+        return finish2(main, () => b ? matchRoundView(b, main) : matchListView(main));
       }
       if (a === "create") return finish2(main, () => createHub(main));
       if (a === "beat" && b) return finish2(main, () => beatView(b, main));

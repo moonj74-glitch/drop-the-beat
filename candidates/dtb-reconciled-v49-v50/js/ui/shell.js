@@ -4,7 +4,7 @@ import { navToggle } from './navtoggle.js';
 import { app, onChange, isDirty, retrySave, reconcile } from './app.js';
 import { pageLink } from './leave.js';
 
-const NAV = [['#/', 'Beat machine'], ['#/map', 'Learn'], ['#/create', 'Free Create'], ['#/library', 'Library'], ['#/data', 'Save codes'], ['#/settings', 'Settings']];
+const NAV = [['#/', 'Beat machine'], ['#/map', 'Learn'], ['#/match', 'Groove Match'], ['#/create', 'Free Create'], ['#/library', 'Library'], ['#/data', 'Save codes'], ['#/settings', 'Settings']];
 
 export function applySettings() {
   if (!app.ws) return;

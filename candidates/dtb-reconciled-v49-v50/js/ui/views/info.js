@@ -92,6 +92,8 @@ export function helpView(main) {
       'Perform it for the crowd plays your loop twice and the crowd responds at the end. Your best show is remembered.'),
     sec('Challenges',
       'DJ Penny\'s challenges sit under the beat machine: 24 in three levels. A challenge counts when one of your edits meets it. Meet six in a level to open the next.'),
+    sec('Groove Match',
+      'Groove Match (in the menu) trains your ears. Hear a groove to the end, rebuild it on the grid, then press Check: each lane tells you what is in place, missing or extra. An exact match earns 3 stars. Stuck? Show one lane, for one star less. Earn a star to open the next round; try any round as often as you like.'),
     sec('Learn',
       'Six lessons teach rhythm, melody, bass, chords, sound and songs, step by step. Three stops visit the Bronx, Havana and Chicago, places where rhythms changed music. The guides there are made-up characters; the history is checked against sources (see About and sources).'),
     sec('Free Create and the Library',

@@ -472,6 +472,7 @@ function links(getId) {
   };
   return h('nav', { class: 'machine-links', 'aria-label': 'More' },
     h('a', { class: 'btn', href: '#/map', 'data-link': 'learn' }, 'Learn: lessons and map'),
+    h('a', { class: 'btn', href: '#/match', 'data-link': 'match' }, 'Groove Match: rebuild beats by ear'),
     h('a', { class: 'btn', href: '#/library', 'data-link': 'library' }, 'My library'),
     h('a', { class: 'btn', href: '#/data', 'data-link': 'data' }, 'Save codes and export'),
     getId ? h('a', { class: 'btn', href: '#/create', 'data-link': 'editor', on: { click: toEditor } }, 'Full editor (swing, mixer, bass, songs)') : null,
