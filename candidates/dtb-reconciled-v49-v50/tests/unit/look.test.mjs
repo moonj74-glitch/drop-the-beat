@@ -37,6 +37,7 @@ test('an equipped skin that is not (or no longer) owned falls back to Classic; b
   assert.equal(currentSkin(withLook(ws, { skin: 'nope' })), 'classic');
   assert.equal(currentSkin(withExt(ws, 'look', 'broken')), 'classic');
   assert.deepEqual(ownedSkins(withExt(ws0(), 'machine', { bestShow: '99' })), ['classic']);
+  assert.deepEqual(ownedSkins(withExt(ws0(), 'machine', { bestShow: 150 })), ['classic'], 'out-of-range show scores never earn a skin');
 });
 
 test('each new skin is announced once: seen is kept, merged and cleaned', () => {

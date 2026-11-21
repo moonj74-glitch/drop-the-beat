@@ -14,6 +14,7 @@ import { MATCH_LEVELS, MATCH_ROUNDS, roundById, roundLanes, compareRound, starsF
 const matchExt = (ws) => (ws.ext && ws.ext.match && typeof ws.ext.match === 'object' ? ws.ext.match : {});
 const bestOf = (ws) => cleanBest(matchExt(ws).best);
 const starText = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const hintedByRound = new Map(); // round id → lanes shown, kept across visits so leaving can't erase a hint
 
 export function matchListView(main) {
   const best = bestOf(app.ws);
@@ -42,7 +43,9 @@ export function matchRoundView(id, main) {
   let mine = buildCreation({ tempo: round.tempo, sounds: round.sounds || {} }, { seed: `match/${round.id}/mine` });
   let stamp = 0;
   let heard = false;
-  const hinted = new Set();
+  // shortcut: shown lanes are remembered per round until the page reloads, not saved; persist them if reload-washing matters.
+  if (!hintedByRound.has(round.id)) hintedByRound.set(round.id, new Set());
+  const hinted = hintedByRound.get(round.id);
   const doc = createDoc({ get: () => mine, set: (c) => { mine = c; stamp++; } });
 
   const fb = h('div', { class: 'feedback', 'aria-live': 'polite', 'data-match-feedback': '' });

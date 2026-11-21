@@ -22,6 +22,7 @@ test('skins: Classic at first; an earned skin is announced once, equips at once 
   // synthetic progress: an encore earns Deep blue
   await page.evaluate(() => window.__dtb.app_mod.update((ws) => ({ ...ws, ext: { ...(ws.ext || {}), machine: { ...((ws.ext || {}).machine || {}), bestShow: 90 } } })));
   await page.locator('.toast', { hasText: 'New machine skin: Deep blue' }).waitFor();
+  await page.locator('#announcer', { hasText: 'New machine skin: Deep blue' }).waitFor(); // screen readers hear it too (toasts are aria-hidden)
   await page.click('[data-skin-id="ocean"]');
   assert.equal(await page.locator('.hw-unit').getAttribute('data-skin'), 'ocean');
   assert.equal(await page.locator('[data-skin-id="ocean"]').getAttribute('aria-checked'), 'true');

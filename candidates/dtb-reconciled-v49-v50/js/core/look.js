@@ -8,7 +8,7 @@ import { cleanBest, MATCH_LEVELS, totalStars } from './match.js';
 
 const ext = (ws, key) => (ws && ws.ext && ws.ext[key] && typeof ws.ext[key] === 'object' && !Array.isArray(ws.ext[key]) ? ws.ext[key] : {});
 const metCount = (ws) => cleanMet(ext(ws, 'machine').met).length;
-const bestShow = (ws) => { const b = ext(ws, 'machine').bestShow; return Number.isInteger(b) ? b : 0; };
+const bestShow = (ws) => { const b = ext(ws, 'machine').bestShow; return Number.isInteger(b) && b >= 0 && b <= 100 ? b : 0; };
 const matchBest = (ws) => cleanBest(ext(ws, 'match').best);
 const warmup = MATCH_LEVELS[0].rounds.map((r) => r.id);
 

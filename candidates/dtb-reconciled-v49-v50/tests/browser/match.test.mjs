@@ -61,6 +61,10 @@ test('rebuild a groove by ear: check waits for hearing, lanes get feedback, star
   await hear(page);
   await page.click('[data-action="match-check"]');
   assert.match(await page.locator('[data-match-stars]').textContent(), /Exact match! ★★☆/, 'Start over does not erase a hint');
+  await go(page, '#/match');
+  await go(page, '#/match/backbeat');
+  assert.equal(await page.locator('[data-hint="kick"]').isDisabled(), true, 'leaving and coming back does not erase a hint');
+  assert.match(await page.locator('[data-hint="kick"]').textContent(), /Kick shown/);
 
   // stars survive a reload; a lower score never replaces a better one
   await page.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();

@@ -1,6 +1,6 @@
 // Drop the Beat — entry point.
 import { app, boot, onChange, update } from './ui/app.js';
-import { toast } from './ui/dom.js';
+import { toast, announce } from './ui/dom.js';
 import { SKINS, newSkins, withLook } from './core/look.js';
 import { buildShell, applySettings } from './ui/shell.js';
 import { startRouter } from './ui/router.js';
@@ -27,7 +27,9 @@ async function start() {
     const fresh = app.mode === 'writer' && !app.hold ? newSkins(app.ws) : [];
     if (!fresh.length) return;
     update((ws) => withLook(ws, { seen: fresh }));
+    const msg = fresh.map((id) => `New machine skin: ${SKINS.find((s) => s.id === id).title}.`).join(' ');
     for (const id of fresh) toast(`New machine skin: ${SKINS.find((s) => s.id === id).title}. Pick it on the beat machine.`);
+    announce(`${msg} Pick it on the beat machine.`); // toasts are aria-hidden
   }));
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applySettings);
   startRouter(main);

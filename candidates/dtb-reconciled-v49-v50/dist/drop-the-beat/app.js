@@ -3780,7 +3780,7 @@
   var metCount = (ws) => cleanMet(ext(ws, "machine").met).length;
   var bestShow = (ws) => {
     const b = ext(ws, "machine").bestShow;
-    return Number.isInteger(b) ? b : 0;
+    return Number.isInteger(b) && b >= 0 && b <= 100 ? b : 0;
   };
   var matchBest = (ws) => cleanBest(ext(ws, "match").best);
   var warmup = MATCH_LEVELS[0].rounds.map((r) => r.id);
@@ -9933,6 +9933,7 @@
   var matchExt = (ws) => ws.ext && ws.ext.match && typeof ws.ext.match === "object" ? ws.ext.match : {};
   var bestOf = (ws) => cleanBest(matchExt(ws).best);
   var starText = (n) => "\u2605".repeat(n) + "\u2606".repeat(3 - n);
+  var hintedByRound = /* @__PURE__ */ new Map();
   function matchListView(main) {
     const best = bestOf(app.ws);
     main.append(h(
@@ -9966,7 +9967,8 @@
     let mine = buildCreation({ tempo: round.tempo, sounds: round.sounds || {} }, { seed: `match/${round.id}/mine` });
     let stamp = 0;
     let heard = false;
-    const hinted = /* @__PURE__ */ new Set();
+    if (!hintedByRound.has(round.id)) hintedByRound.set(round.id, /* @__PURE__ */ new Set());
+    const hinted = hintedByRound.get(round.id);
     const doc = createDoc({ get: () => mine, set: (c) => {
       mine = c;
       stamp++;
@@ -10379,7 +10381,9 @@
       const fresh = app.mode === "writer" && !app.hold ? newSkins(app.ws) : [];
       if (!fresh.length) return;
       update((ws) => withLook(ws, { seen: fresh }));
+      const msg = fresh.map((id) => `New machine skin: ${SKINS.find((s2) => s2.id === id).title}.`).join(" ");
       for (const id of fresh) toast(`New machine skin: ${SKINS.find((s2) => s2.id === id).title}. Pick it on the beat machine.`);
+      announce(`${msg} Pick it on the beat machine.`);
     }));
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", applySettings);
     startRouter(main);
