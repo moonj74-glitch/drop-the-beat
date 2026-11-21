@@ -3420,6 +3420,397 @@
     setTimeout(() => t.remove(), 2300);
   }
 
+  // js/core/progress.js
+  init_curriculum();
+  init_workspace();
+  function lessonProgress(ws, lessonId) {
+    const l = lessonOf(lessonId);
+    const done = l.steps.filter((s2) => isStepDone(ws, `${lessonId}/${s2}`)).length;
+    return { done, total: l.steps.length, complete: done === l.steps.length };
+  }
+  function chicagoUnlocked(ws) {
+    return isStepDone(ws, "block/arrange");
+  }
+  function chicagoComplete(ws) {
+    const r = getStopRecord(ws, "chicago");
+    return !!(r && r.phases.hear && r.phases.build && r.phases.change && r.phases.keep);
+  }
+  function lessonLock(ws, lessonId) {
+    const idx = LESSONS.findIndex((l) => l.id === lessonId);
+    if (idx < 0) return { unlocked: false, reason: "Unknown lesson." };
+    if (idx === 0) return { unlocked: true };
+    const prev = LESSONS[idx - 1];
+    if (!lessonProgress(ws, prev.id).complete) return { unlocked: false, reason: `Finish ${prev.title} first.` };
+    if (lessonId === "festival" && !chicagoComplete(ws)) return { unlocked: false, reason: "Finish the Chicago house stop first (it opens after Block Party\u2019s Arrange step)." };
+    return { unlocked: true };
+  }
+  var isLessonUnlocked = (ws, id) => lessonLock(ws, id).unlocked;
+  function canEnterStep(ws, ref) {
+    const [lessonId, stepId] = ref.split("/");
+    const l = lessonOf(lessonId);
+    if (!l || !l.steps.includes(stepId)) return { ok: false, reason: "That step does not exist." };
+    const lock = lessonLock(ws, lessonId);
+    if (!lock.unlocked) return { ok: false, reason: lock.reason };
+    if (isStepDone(ws, ref)) return { ok: true, replay: true };
+    const idx = l.steps.indexOf(stepId);
+    for (let i = 0; i < idx; i++) {
+      if (!isStepDone(ws, `${lessonId}/${l.steps[i]}`)) return { ok: false, reason: "Finish the earlier steps in this lesson first." };
+    }
+    return { ok: true, replay: false };
+  }
+  function furthestStep(ws, lessonId) {
+    const l = lessonOf(lessonId);
+    for (const s2 of l.steps) if (!isStepDone(ws, `${lessonId}/${s2}`)) return `${lessonId}/${s2}`;
+    return `${lessonId}/${l.steps[l.steps.length - 1]}`;
+  }
+  function nextStepRef(ref) {
+    const [lessonId, stepId] = ref.split("/");
+    const l = lessonOf(lessonId);
+    const i = l.steps.indexOf(stepId);
+    return i + 1 < l.steps.length ? `${lessonId}/${l.steps[i + 1]}` : null;
+  }
+  function stepIndex(ref) {
+    const [lessonId, stepId] = ref.split("/");
+    return lessonOf(lessonId).steps.indexOf(stepId);
+  }
+  function stopStatus(ws, stopId) {
+    if (stopId === "bronx") {
+      const bb = getStepRecord(ws, "block/backbeat");
+      return {
+        phases: {
+          hear: isStepDone(ws, "block/start"),
+          build: isStepDone(ws, "block/backbeat"),
+          change: isStepDone(ws, "block/variation"),
+          keep: isStepDone(ws, "block/soundtrack")
+        },
+        stars: {
+          part: !!(bb && bb.stars && bb.stars.part),
+          full: !!(bb && bb.stars && bb.stars.full),
+          variation: isStepDone(ws, "block/variation")
+        },
+        unlocked: true
+      };
+    }
+    const r = getStopRecord(ws, stopId);
+    const phases = r ? { ...r.phases } : { hear: false, build: false, change: false, keep: false };
+    const stars = r ? { ...r.stars } : { part: false, full: false, variation: false };
+    const unlocked = stopId === "chicago" ? chicagoUnlocked(ws) : isLessonUnlocked(ws, "junction");
+    return { phases, stars, unlocked };
+  }
+  function totalDone(ws) {
+    return ws.progress.steps.filter((r) => r.done).length;
+  }
+  function campaignComplete(ws) {
+    return totalDone(ws) === TOTAL_STEPS && chicagoComplete(ws) && stopStatus(ws, "havana").phases.keep;
+  }
+
+  // js/core/challenges.js
+  init_model();
+
+  // js/core/scoring.js
+  function stepsToCells(steps2, pitches) {
+    const out = /* @__PURE__ */ new Set();
+    steps2.forEach((s2, i) => out.add(pitches ? `${s2}:${pitches[i]}` : `${s2}`));
+    return out;
+  }
+  function laneCells(pattern, track2, stepTicks, { pitched = false } = {}) {
+    const out = /* @__PURE__ */ new Set();
+    for (const e of pattern.events) {
+      if (e.track !== track2) continue;
+      if (e.on % stepTicks !== 0) {
+        out.add(`off:${e.on}${pitched ? ":" + e.midi : ""}`);
+        continue;
+      }
+      const step = e.on / stepTicks + 1;
+      out.add(pitched ? `${step}:${e.midi}` : `${step}`);
+    }
+    return out;
+  }
+  function iou(target, player) {
+    let inter = 0;
+    for (const c of player) if (target.has(c)) inter++;
+    const union = target.size + player.size - inter;
+    if (union === 0) return 0;
+    return inter / union;
+  }
+  function compareCells(target, player) {
+    let inPlace = 0;
+    for (const c of player) if (target.has(c)) inPlace++;
+    const extra = player.size - inPlace;
+    const missing = target.size - inPlace;
+    const score = iou(target, player);
+    return { score, inPlace, extra, missing, exact: target.size > 0 && extra === 0 && missing === 0 };
+  }
+  var cellStep = (c) => c.startsWith("off:") ? Number.MAX_SAFE_INTEGER : parseInt(c, 10);
+  function hintFor(target, player) {
+    const missing = [...target].filter((c) => !player.has(c)).sort((a, b) => cellStep(a) - cellStep(b));
+    if (missing.length) return { kind: "missing", cell: missing[0] };
+    const extra = [...player].filter((c) => !target.has(c)).sort((a, b) => cellStep(a) - cellStep(b));
+    if (extra.length) return { kind: "extra", cell: extra[0] };
+    return null;
+  }
+  function feedbackText(cmp, { pitched = false } = {}) {
+    if (cmp.exact) return "Exact match! That layer is locked in.";
+    const parts = [`${cmp.inPlace} of ${cmp.inPlace + cmp.missing} in place`];
+    if (cmp.extra) parts.push(`${cmp.extra} extra ${pitched ? "note" : "hit"}${cmp.extra === 1 ? "" : "s"}`);
+    const pct = Math.round(cmp.score * 100);
+    return `${parts.join(" \xB7 ")} \u2014 ${pct}% match. ${cmp.inPlace ? "Getting there." : "Listen again and try a step."}`;
+  }
+  function cellDifference(a, b) {
+    let d = 0;
+    for (const c of a) if (!b.has(c)) d++;
+    for (const c of b) if (!a.has(c)) d++;
+    return d;
+  }
+  var CLAVE = Object.freeze({
+    son32: [1, 4, 7, 11, 13],
+    rumba32: [1, 4, 8, 11, 13],
+    son23: [3, 5, 9, 12, 15],
+    rumba23: [3, 5, 9, 12, 16]
+  });
+
+  // js/core/challenges.js
+  init_constants();
+  init_timeline();
+  var cells = (c, track2) => laneCells(getPattern(c, c.main), track2, SIXTEENTH);
+  var has = (c, track2, steps2) => {
+    const set2 = cells(c, track2);
+    return steps2.every((st2) => set2.has(String(st2)));
+  };
+  var drumEvents = (c) => getPattern(c, c.main).events.filter((e) => DRUM_TRACKS.includes(e.track));
+  var hits = (c) => drumEvents(c).length;
+  var bassNotes = (c) => getPattern(c, c.main).events.filter((e) => e.track === "bass").sort((a, b) => a.on - b.on);
+  var backbeatish = (c) => cells(c, "snare").size + cells(c, "clap").size > 0;
+  var percIs = (c, sound) => getTrack(c, "perc").sound === sound;
+  var UNLOCK_NEED = 6;
+  var LEVELS = Object.freeze([
+    {
+      id: "warmup",
+      title: "Level 1: Warm-up",
+      challenges: [
+        { id: "four", title: "Four on the floor", text: "Kick on every beat: steps 1, 5, 9 and 13.", check: (c) => has(c, "kick", [1, 5, 9, 13]) },
+        { id: "offbeat", title: "Off-beat hats", text: "Open hats between the beats: steps 3, 7, 11 and 15.", check: (c) => has(c, "hatO", [3, 7, 11, 15]) },
+        {
+          id: "swing",
+          title: "Swing it",
+          text: "Turn swing up to 60% or more and put at least one hit on an in-between step (2, 4, 6\xA0\u2026), then listen to it bounce.",
+          check: (c) => c.swing >= 60 && getPattern(c, c.main).events.some((e) => isSwungTick(e.on))
+        },
+        { id: "clave", title: "Clave time", text: "Set percussion to Clave and play son clave 3-2: steps 1, 4, 7, 11 and 13.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.son32) },
+        {
+          id: "lock",
+          title: "Lock the bass",
+          text: "Put bass notes on at least two of your kick steps.",
+          check: (c) => {
+            const k = new Set(getPattern(c, c.main).events.filter((e) => e.track === "kick").map((e) => e.on));
+            return bassNotes(c).filter((e) => k.has(e.on)).length >= 2;
+          }
+        },
+        {
+          id: "less",
+          title: "Less is more",
+          text: "A groove with 8 drum hits or fewer \u2014 keep at least one kick and one snare or clap.",
+          check: (c) => {
+            const n = hits(c);
+            return n > 0 && n <= 8 && cells(c, "kick").size > 0 && backbeatish(c);
+          }
+        },
+        { id: "warmuptempo", title: "Warm-up tempo", text: "Set the tempo between 84 and 92 BPM.", check: (c) => c.tempo >= 84 && c.tempo <= 92 },
+        { id: "backbeat", title: "Backbeat", text: "A snare or a clap on beats 2 and 4 (steps 5 and 13).", check: (c) => ["snare", "clap"].some((t) => has(c, t, [5, 13])) }
+      ]
+    },
+    {
+      id: "groove",
+      title: "Level 2: Groove builder",
+      challenges: [
+        {
+          id: "syncopate",
+          title: "Syncopated snap",
+          text: "Put a snare or clap on an in-between step (an even-numbered step: 2, 4, 6 \u2026 16).",
+          check: (c) => ["snare", "clap"].some((t) => [...cells(c, t)].some((x) => Number(x) % 2 === 0))
+        },
+        {
+          id: "fill",
+          title: "Drum fill",
+          text: "Three or more drum hits in the last beat (steps 13\u201316).",
+          check: (c) => drumEvents(c).filter((e) => e.on >= 12 * SIXTEENTH && e.on < 16 * SIXTEENTH).length >= 3
+        },
+        {
+          id: "bassline",
+          title: "Bass line",
+          text: "At least four bass notes using three or more different pitches.",
+          check: (c) => {
+            const b = bassNotes(c);
+            return b.length >= 4 && new Set(b.map((e) => e.midi)).size >= 3;
+          }
+        },
+        { id: "rootdown", title: "Root down", text: "Start the bar with a bass note on step 1.", check: (c) => cells(c, "bass").size > 0 && bassNotes(c).some((e) => e.on === 0) },
+        {
+          id: "halftime",
+          title: "Half-time",
+          text: "Kick on step 1 and a snare only on step 9 \u2014 nowhere else.",
+          check: (c) => has(c, "kick", [1]) && cells(c, "snare").size === 1 && has(c, "snare", [9])
+        },
+        { id: "cowbell", title: "More cowbell", text: "Switch percussion to Cowbell and play at least four cowbell hits.", check: (c) => percIs(c, "dtb.cowbell.v1") && cells(c, "perc").size >= 4 },
+        { id: "uptempo", title: "Up-tempo", text: "Push the tempo to 120 BPM or faster.", check: (c) => c.tempo >= 120 },
+        { id: "stack", title: "Clap stack", text: "Snare and clap together on both step 5 and step 13.", check: (c) => has(c, "snare", [5, 13]) && has(c, "clap", [5, 13]) }
+      ]
+    },
+    {
+      id: "producer",
+      title: "Level 3: Producer",
+      challenges: [
+        { id: "clave23", title: "Son clave 2-3", text: "Clave sound, starting on the two-stroke side: steps 3, 5, 9, 12 and 15.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.son23) },
+        { id: "rumba", title: "Rumba clave", text: "Clave sound, rumba clave 3-2: steps 1, 4, 8, 11 and 13.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.rumba32) },
+        { id: "tresillo", title: "Three-three-two", text: "Kick on steps 1, 4 and 7 \u2014 a 3+3+2 feel in the first half of the bar.", check: (c) => has(c, "kick", [1, 4, 7]) },
+        { id: "fullkit", title: "Full kit", text: "Use all six drum sounds at least once.", check: (c) => DRUM_TRACKS.every((t) => cells(c, t).size > 0) },
+        { id: "busy", title: "Busy bar", text: "Fill the bar with 24 or more drum hits \u2014 then decide if it still grooves.", check: (c) => hits(c) >= 24 },
+        {
+          id: "shuffle",
+          title: "Shuffle",
+          text: "Closed hats on all 16 steps with swing at 62% or more.",
+          check: (c) => c.swing >= 62 && cells(c, "hatC").size === 16
+        },
+        {
+          id: "walkup",
+          title: "Walk-up bass",
+          text: "Four or more bass notes that keep rising in pitch from left to right.",
+          check: (c) => {
+            const b = bassNotes(c);
+            return b.length >= 4 && b.every((e, i) => i === 0 || e.midi > b[i - 1].midi);
+          }
+        },
+        { id: "five", title: "Exactly five", text: "Exactly five drum hits, including a kick and a snare or clap.", check: (c) => hits(c) === 5 && cells(c, "kick").size > 0 && backbeatish(c) }
+      ]
+    }
+  ]);
+  var CHALLENGES = Object.freeze(LEVELS.flatMap((l) => l.challenges));
+  function checkChallenge(id, creation) {
+    const ch = CHALLENGES.find((x) => x.id === id);
+    return !!(ch && creation && ch.check(creation));
+  }
+  function cleanMet(list) {
+    const known = new Set(CHALLENGES.map((c) => c.id));
+    return Array.isArray(list) ? [...new Set(list.filter((x) => typeof x === "string" && known.has(x)))] : [];
+  }
+  function levelUnlocked(index, met) {
+    if (index <= 0) return true;
+    const prev = LEVELS[index - 1];
+    const set2 = new Set(met);
+    return prev.challenges.filter((c) => set2.has(c.id)).length >= UNLOCK_NEED && levelUnlocked(index - 1, met);
+  }
+
+  // js/core/match.js
+  init_constants();
+  var E8 = [1, 3, 5, 7, 9, 11, 13, 15];
+  var FOUR = [1, 5, 9, 13];
+  var MATCH_LEVELS = Object.freeze([
+    { id: "warmup", title: "Warm-up ears", rounds: [
+      { id: "pulse", title: "The pulse", tempo: 100, lanes: { kick: FOUR } },
+      { id: "backbeat", title: "Kick and snare", tempo: 96, lanes: { kick: [1, 9], snare: [5, 13] } },
+      { id: "hats", title: "Add the hats", tempo: 96, lanes: { kick: [1, 9], snare: [5, 13], hatC: E8 } },
+      { id: "pickup", title: "The pickup kick", tempo: 90, lanes: { kick: [1, 8, 11], snare: [5, 13] } }
+    ] },
+    { id: "detective", title: "Groove detective", rounds: [
+      { id: "house", title: "Four on the floor", tempo: 122, lanes: { kick: FOUR, clap: [5, 13], hatO: [3, 7, 11, 15] } },
+      { id: "halftime", title: "Half-time", tempo: 140, lanes: { kick: [1, 12], snare: [9], hatC: E8 } },
+      { id: "clave", title: "Clave and kick", tempo: 100, lanes: { perc: CLAVE.son32, kick: [1, 9] }, sounds: { perc: "dtb.clave.v1" } },
+      { id: "dembow", title: "Dembow", tempo: 96, lanes: { kick: FOUR, snare: [4, 7, 12, 15] } }
+    ] },
+    { id: "master", title: "Master ears", rounds: [
+      { id: "funk", title: "Funk", tempo: 100, lanes: { kick: [1, 3, 8, 11], snare: [5, 10, 13], hatC: E8 } },
+      { id: "trap", title: "Trap hats", tempo: 140, lanes: { kick: [1, 8, 11], snare: [9], hatC: [1, 3, 5, 7, 9, 11, 13, 14, 15, 16] } },
+      { id: "afro", title: "Afro groove", tempo: 102, lanes: { kick: [1, 6, 9, 14], snare: [5, 13], perc: [3, 7, 11, 15] } },
+      { id: "rumba", title: "2-3 clave", tempo: 100, lanes: { perc: CLAVE.rumba23, kick: [1, 9], hatC: [3, 7, 11, 15] }, sounds: { perc: "dtb.clave.v1" } }
+    ] }
+  ]);
+  var MATCH_ROUNDS = Object.freeze(MATCH_LEVELS.flatMap((l) => l.rounds.map((r) => ({ ...r, level: l.id }))));
+  var roundById = (id) => MATCH_ROUNDS.find((r) => r.id === id) || null;
+  var roundLanes = (round) => Object.keys(round.lanes);
+  function targetCells(round) {
+    const out = /* @__PURE__ */ new Set();
+    for (const [t, steps2] of Object.entries(round.lanes)) for (const s2 of steps2) out.add(`${t}:${s2}`);
+    return out;
+  }
+  function playerCells(pattern, tracks) {
+    const out = /* @__PURE__ */ new Set();
+    for (const e of pattern.events) {
+      if (!tracks.includes(e.track)) continue;
+      out.add(e.on % SIXTEENTH ? `${e.track}:off${e.on}` : `${e.track}:${e.on / SIXTEENTH + 1}`);
+    }
+    return out;
+  }
+  function compareRound(round, pattern) {
+    const tracks = roundLanes(round);
+    const target = targetCells(round);
+    const player = playerCells(pattern, tracks);
+    let inter = 0;
+    for (const c of player) if (target.has(c)) inter++;
+    const union = target.size + player.size - inter;
+    const lanes = tracks.map((t) => {
+      const tc = [...target].filter((c) => c.startsWith(`${t}:`));
+      const pc = [...player].filter((c) => c.startsWith(`${t}:`));
+      const inPlace = pc.filter((c) => target.has(c)).length;
+      return { track: t, inPlace, missing: tc.length - inPlace, extra: pc.length - inPlace, of: tc.length };
+    });
+    return { accuracy: union ? inter / union : 0, exact: lanes.every((l) => !l.missing && !l.extra), lanes };
+  }
+  function starsFor(cmp, hints) {
+    if (cmp.exact) return Math.max(1, 3 - hints);
+    const base = cmp.accuracy >= 0.75 ? 2 : cmp.accuracy >= 0.5 ? 1 : 0;
+    return Math.max(0, base - hints);
+  }
+  function cleanBest(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    for (const r of MATCH_ROUNDS) {
+      const v = raw[r.id];
+      if (Number.isInteger(v) && v >= 1 && v <= 3) out[r.id] = v;
+    }
+    return out;
+  }
+  function roundOpen(id, best) {
+    const i = MATCH_ROUNDS.findIndex((r) => r.id === id);
+    return i === 0 || i > 0 && (best[MATCH_ROUNDS[i - 1].id] || 0) >= 1;
+  }
+  var totalStars = (best) => Object.values(best).reduce((a, b) => a + b, 0);
+
+  // js/core/look.js
+  var ext = (ws, key) => ws && ws.ext && ws.ext[key] && typeof ws.ext[key] === "object" && !Array.isArray(ws.ext[key]) ? ws.ext[key] : {};
+  var metCount = (ws) => cleanMet(ext(ws, "machine").met).length;
+  var bestShow = (ws) => {
+    const b = ext(ws, "machine").bestShow;
+    return Number.isInteger(b) ? b : 0;
+  };
+  var matchBest = (ws) => cleanBest(ext(ws, "match").best);
+  var warmup = MATCH_LEVELS[0].rounds.map((r) => r.id);
+  var SKINS = Object.freeze([
+    { id: "classic", title: "Classic", how: "Yours from the start.", earned: () => true },
+    { id: "sunset", title: "Sunset", how: "Finish the Block Party lesson.", earned: (ws) => lessonProgress(ws, "block").complete },
+    { id: "neon", title: "Neon night", how: "Meet 6 of DJ Penny\u2019s challenges.", earned: (ws) => metCount(ws) >= 6 },
+    { id: "ocean", title: "Deep blue", how: "Get an encore (energy 75 or more) when you perform for the crowd.", earned: (ws) => bestShow(ws) >= 75 },
+    { id: "gold", title: "Gold record", how: "Earn 3 stars on every Warm-up ears round in Groove Match.", earned: (ws) => warmup.every((id) => matchBest(ws)[id] === 3) },
+    { id: "tape", title: "Cassette", how: "Earn 18 stars in Groove Match.", earned: (ws) => totalStars(matchBest(ws)) >= 18 },
+    { id: "chrome", title: "Studio chrome", how: `Meet all ${CHALLENGES.length} of DJ Penny\u2019s challenges.`, earned: (ws) => metCount(ws) >= CHALLENGES.length }
+  ]);
+  var IDS = SKINS.map((s2) => s2.id);
+  var ownedSkins = (ws) => SKINS.filter((s2) => s2.earned(ws)).map((s2) => s2.id);
+  function currentSkin(ws) {
+    const id = ext(ws, "look").skin;
+    return IDS.includes(id) && ownedSkins(ws).includes(id) ? id : "classic";
+  }
+  var cleanSeen = (raw) => Array.isArray(raw) ? [...new Set(raw.filter((id) => IDS.includes(id)))] : [];
+  var newSkins = (ws) => {
+    const seen = cleanSeen(ext(ws, "look").seen);
+    return ownedSkins(ws).filter((id) => id !== "classic" && !seen.includes(id));
+  };
+  function withLook(ws, patch) {
+    const cur = ext(ws, "look");
+    const next = { ...cur, ...patch };
+    if (patch.seen) next.seen = cleanSeen([...cleanSeen(cur.seen), ...patch.seen]);
+    return { ...ws, ext: { ...ws.ext || {}, look: next } };
+  }
+
   // js/ui/navtoggle.js
   function navToggle(header, nav) {
     nav.id = nav.id || "main-nav";
@@ -3801,162 +4192,14 @@
   init_app();
   init_curriculum();
 
-  // js/core/progress.js
-  init_curriculum();
-  init_workspace();
-  function lessonProgress(ws, lessonId) {
-    const l = lessonOf(lessonId);
-    const done = l.steps.filter((s2) => isStepDone(ws, `${lessonId}/${s2}`)).length;
-    return { done, total: l.steps.length, complete: done === l.steps.length };
-  }
-  function chicagoUnlocked(ws) {
-    return isStepDone(ws, "block/arrange");
-  }
-  function chicagoComplete(ws) {
-    const r = getStopRecord(ws, "chicago");
-    return !!(r && r.phases.hear && r.phases.build && r.phases.change && r.phases.keep);
-  }
-  function lessonLock(ws, lessonId) {
-    const idx = LESSONS.findIndex((l) => l.id === lessonId);
-    if (idx < 0) return { unlocked: false, reason: "Unknown lesson." };
-    if (idx === 0) return { unlocked: true };
-    const prev = LESSONS[idx - 1];
-    if (!lessonProgress(ws, prev.id).complete) return { unlocked: false, reason: `Finish ${prev.title} first.` };
-    if (lessonId === "festival" && !chicagoComplete(ws)) return { unlocked: false, reason: "Finish the Chicago house stop first (it opens after Block Party\u2019s Arrange step)." };
-    return { unlocked: true };
-  }
-  var isLessonUnlocked = (ws, id) => lessonLock(ws, id).unlocked;
-  function canEnterStep(ws, ref) {
-    const [lessonId, stepId] = ref.split("/");
-    const l = lessonOf(lessonId);
-    if (!l || !l.steps.includes(stepId)) return { ok: false, reason: "That step does not exist." };
-    const lock = lessonLock(ws, lessonId);
-    if (!lock.unlocked) return { ok: false, reason: lock.reason };
-    if (isStepDone(ws, ref)) return { ok: true, replay: true };
-    const idx = l.steps.indexOf(stepId);
-    for (let i = 0; i < idx; i++) {
-      if (!isStepDone(ws, `${lessonId}/${l.steps[i]}`)) return { ok: false, reason: "Finish the earlier steps in this lesson first." };
-    }
-    return { ok: true, replay: false };
-  }
-  function furthestStep(ws, lessonId) {
-    const l = lessonOf(lessonId);
-    for (const s2 of l.steps) if (!isStepDone(ws, `${lessonId}/${s2}`)) return `${lessonId}/${s2}`;
-    return `${lessonId}/${l.steps[l.steps.length - 1]}`;
-  }
-  function nextStepRef(ref) {
-    const [lessonId, stepId] = ref.split("/");
-    const l = lessonOf(lessonId);
-    const i = l.steps.indexOf(stepId);
-    return i + 1 < l.steps.length ? `${lessonId}/${l.steps[i + 1]}` : null;
-  }
-  function stepIndex(ref) {
-    const [lessonId, stepId] = ref.split("/");
-    return lessonOf(lessonId).steps.indexOf(stepId);
-  }
-  function stopStatus(ws, stopId) {
-    if (stopId === "bronx") {
-      const bb = getStepRecord(ws, "block/backbeat");
-      return {
-        phases: {
-          hear: isStepDone(ws, "block/start"),
-          build: isStepDone(ws, "block/backbeat"),
-          change: isStepDone(ws, "block/variation"),
-          keep: isStepDone(ws, "block/soundtrack")
-        },
-        stars: {
-          part: !!(bb && bb.stars && bb.stars.part),
-          full: !!(bb && bb.stars && bb.stars.full),
-          variation: isStepDone(ws, "block/variation")
-        },
-        unlocked: true
-      };
-    }
-    const r = getStopRecord(ws, stopId);
-    const phases = r ? { ...r.phases } : { hear: false, build: false, change: false, keep: false };
-    const stars = r ? { ...r.stars } : { part: false, full: false, variation: false };
-    const unlocked = stopId === "chicago" ? chicagoUnlocked(ws) : isLessonUnlocked(ws, "junction");
-    return { phases, stars, unlocked };
-  }
-  function totalDone(ws) {
-    return ws.progress.steps.filter((r) => r.done).length;
-  }
-  function campaignComplete(ws) {
-    return totalDone(ws) === TOTAL_STEPS && chicagoComplete(ws) && stopStatus(ws, "havana").phases.keep;
-  }
-
   // js/content/lessons.js
   init_build();
-
-  // js/core/scoring.js
-  function stepsToCells(steps2, pitches) {
-    const out = /* @__PURE__ */ new Set();
-    steps2.forEach((s2, i) => out.add(pitches ? `${s2}:${pitches[i]}` : `${s2}`));
-    return out;
-  }
-  function laneCells(pattern, track2, stepTicks, { pitched = false } = {}) {
-    const out = /* @__PURE__ */ new Set();
-    for (const e of pattern.events) {
-      if (e.track !== track2) continue;
-      if (e.on % stepTicks !== 0) {
-        out.add(`off:${e.on}${pitched ? ":" + e.midi : ""}`);
-        continue;
-      }
-      const step = e.on / stepTicks + 1;
-      out.add(pitched ? `${step}:${e.midi}` : `${step}`);
-    }
-    return out;
-  }
-  function iou(target, player) {
-    let inter = 0;
-    for (const c of player) if (target.has(c)) inter++;
-    const union = target.size + player.size - inter;
-    if (union === 0) return 0;
-    return inter / union;
-  }
-  function compareCells(target, player) {
-    let inPlace = 0;
-    for (const c of player) if (target.has(c)) inPlace++;
-    const extra = player.size - inPlace;
-    const missing = target.size - inPlace;
-    const score = iou(target, player);
-    return { score, inPlace, extra, missing, exact: target.size > 0 && extra === 0 && missing === 0 };
-  }
-  var cellStep = (c) => c.startsWith("off:") ? Number.MAX_SAFE_INTEGER : parseInt(c, 10);
-  function hintFor(target, player) {
-    const missing = [...target].filter((c) => !player.has(c)).sort((a, b) => cellStep(a) - cellStep(b));
-    if (missing.length) return { kind: "missing", cell: missing[0] };
-    const extra = [...player].filter((c) => !target.has(c)).sort((a, b) => cellStep(a) - cellStep(b));
-    if (extra.length) return { kind: "extra", cell: extra[0] };
-    return null;
-  }
-  function feedbackText(cmp, { pitched = false } = {}) {
-    if (cmp.exact) return "Exact match! That layer is locked in.";
-    const parts = [`${cmp.inPlace} of ${cmp.inPlace + cmp.missing} in place`];
-    if (cmp.extra) parts.push(`${cmp.extra} extra ${pitched ? "note" : "hit"}${cmp.extra === 1 ? "" : "s"}`);
-    const pct = Math.round(cmp.score * 100);
-    return `${parts.join(" \xB7 ")} \u2014 ${pct}% match. ${cmp.inPlace ? "Getting there." : "Listen again and try a step."}`;
-  }
-  function cellDifference(a, b) {
-    let d = 0;
-    for (const c of a) if (!b.has(c)) d++;
-    for (const c of b) if (!a.has(c)) d++;
-    return d;
-  }
-  var CLAVE = Object.freeze({
-    son32: [1, 4, 7, 11, 13],
-    rumba32: [1, 4, 8, 11, 13],
-    son23: [3, 5, 9, 12, 15],
-    rumba23: [3, 5, 9, 12, 16]
-  });
-
-  // js/content/lessons.js
   init_constants();
   init_music();
   var ex = (seed, spec) => buildCreation(spec, { seed: `ex/${seed}` });
   var userStart = (spec, ref) => (ctx) => buildCreation(spec, { random: ctx.random, existingNames: ctx.names, origin: { kind: "lesson", step: ref } });
   var Q = [1, 5, 9, 13];
-  var E8 = [1, 3, 5, 7, 9, 11, 13, 15];
+  var E82 = [1, 3, 5, 7, 9, 11, 13, 15];
   var S16 = Array.from({ length: 16 }, (_, i) => i + 1);
   var OFF = [3, 7, 11, 15];
   var span = (steps2, bars, per = 16) => Array.from({ length: bars }, (_, b) => steps2.map((s2) => s2 + b * per)).flat();
@@ -3973,7 +4216,7 @@
   var BRONX_TARGET = [
     { track: "kick", steps: [1, 4, 9, 11], label: "Kick" },
     { track: "snare", steps: [5, 13], label: "Snare (backbeat)" },
-    { track: "hatC", steps: E8, label: "Closed hats" }
+    { track: "hatC", steps: E82, label: "Closed hats" }
   ];
   var bronxLanes = Object.fromEntries(BRONX_TARGET.map((l) => [l.track, l.steps]));
   var BREAK_LOOP = ex("break", { tempo: 96, lanes: bronxLanes });
@@ -3989,7 +4232,7 @@
   ];
   var DECK = Object.freeze({
     tempo: 96,
-    breakSpec: { tempo: 96, bars: 2, lanes: { kick: [1, 4, 9, 11, 17, 20, 25, 27, 28], snare: [5, 13, 21, 29], hatC: span(E8, 2) } },
+    breakSpec: { tempo: 96, bars: 2, lanes: { kick: [1, 4, 9, 11, 17, 20, 25, 27, 28], snare: [5, 13, 21, 29], hatC: span(E82, 2) } },
     songSpec: { tempo: 96, bars: 2, lanes: { hatC: span(Q, 2), clap: [5, 13, 21, 29] }, bass: [[1, 43, 4], [9, 41, 4], [17, 43, 4], [25, 40, 4]], chords: ["G", "F"] }
   });
   function twoNotes(seed, a, b) {
@@ -4000,7 +4243,7 @@
     return ex(`prog/${seed}`, {
       tempo,
       bars,
-      lanes: drums ? { kick: span([1, 9], bars), hatC: span(E8, bars) } : {},
+      lanes: drums ? { kick: span([1, 9], bars), hatC: span(E82, bars) } : {},
       levels: { hatC: 0.35 },
       chords,
       bass: chords.map((ch, b) => [b * 16 + 1, CHORDS[ch].bass, 8])
@@ -4016,7 +4259,7 @@
     tempo: 120,
     patterns: {
       W: { meter: [3, 4], grid: EIGHTH, bass: [[1, 36, 1]], stabs: [[3, "C"], [5, "C"]], stabGrid: EIGHTH, lanes: { kick: [1] } },
-      F: { meter: [4, 4], lanes: { kick: [1, 9], snare: [5, 13], hatC: E8 }, bass: [[1, 43, 2], [9, 43, 2]] }
+      F: { meter: [4, 4], lanes: { kick: [1, 9], snare: [5, 13], hatC: E82 }, bass: [[1, 43, 2], [9, 43, 2]] }
     },
     main: "W",
     sections: [["W", 2, "verse"], ["F", 2, "chorus"], ["W", 2, "verse"], ["F", 2, "chorus"]]
@@ -4053,12 +4296,12 @@
     blocks: [
       { id: "t1", type: "text", text: "Tempo is counted in BPM \u2014 beats per minute. This loop runs at 96 BPM, so 96 beats go by every minute. Split each beat in two and you get eighth notes; split it in four and you get sixteenth notes." },
       { id: "q1", type: "quiz", prompt: "Which example has hi-hats on every sixteenth step (four per beat)?", options: [
-        { id: "a", label: "Example A", demo: ex("sub/eighths", { tempo: 96, lanes: { kick: Q, hatC: E8 } }) },
+        { id: "a", label: "Example A", demo: ex("sub/eighths", { tempo: 96, lanes: { kick: Q, hatC: E82 } }) },
         { id: "b", label: "Example B", demo: ex("sub/sixteenths", { tempo: 96, lanes: { kick: Q, hatC: S16 } }) }
       ], answer: "b", explain: "Example B ticks four times per beat. Example A ticks twice." },
       { id: "q2", type: "quiz", prompt: "At 96 BPM, how many beats go by in one minute?", options: [{ id: "48", label: "48" }, { id: "96", label: "96" }, { id: "192", label: "192" }], answer: "96" },
       { id: "t2", type: "text", text: "A loop is a short pattern that repeats, and producers count loops in bars. Your kick is already on the beats. Add closed hi-hats on every eighth note \u2014 steps 1, 3, 5, 7, 9, 11, 13 and 15." },
-      { id: "grid", type: "grid", lanes: [{ track: "kick", kind: "drum", editable: false }, { track: "hatC", kind: "drum" }], stepTicks: SIXTEENTH, check: { kind: "cells", lanes: [{ track: "hatC", steps: E8, label: "Closed hats" }] }, listen: true }
+      { id: "grid", type: "grid", lanes: [{ track: "kick", kind: "drum", editable: false }, { track: "hatC", kind: "drum" }], stepTicks: SIXTEENTH, check: { kind: "cells", lanes: [{ track: "hatC", steps: E82, label: "Closed hats" }] }, listen: true }
     ],
     work: { from: "fresh", start: userStart({ tempo: 96, lanes: { kick: Q } }, "block/subdivide") }
   });
@@ -4094,7 +4337,7 @@
     blocks: [
       { id: "b2", type: "text", claim: "B2" },
       { id: "b3", type: "text", claim: "B3" },
-      { id: "ex", type: "example", label: "Hear a break extended twice", demo: ex("extended", { tempo: 96, bars: 2, lanes: { kick: [1, 4, 9, 11, 17, 20, 25, 27], snare: [5, 13, 21, 29], hatC: span(E8, 2) } }), loops: 3, required: false },
+      { id: "ex", type: "example", label: "Hear a break extended twice", demo: ex("extended", { tempo: 96, bars: 2, lanes: { kick: [1, 4, 9, 11, 17, 20, 25, 27], snare: [5, 13, 21, 29], hatC: span(E82, 2) } }), loops: 3, required: false },
       { id: "q1", type: "quiz", prompt: "Why use two copies of the same record?", options: [{ id: "a", label: "To keep the break going longer" }, { id: "b", label: "To make the song louder" }, { id: "c", label: "Because one copy was scratched" }], answer: "a" },
       { id: "q2", type: "quiz", prompt: "What were the dancers who danced during the breaks called?", options: [{ id: "a", label: "DJs" }, { id: "b", label: "b-boys and b-girls" }, { id: "c", label: "MCs" }], answer: "b" }
     ]
@@ -4192,7 +4435,7 @@
     ],
     work: { from: "draft", start: userStart({ tempo: 90, lanes: { kick: [1, 9], hatC: Q }, melody: CALL }, "rooftop/soundtrack") }
   });
-  var groove = { kick: [1, 4, 9, 11], snare: [5, 13], hatC: E8 };
+  var groove = { kick: [1, 4, 9, 11], snare: [5, 13], hatC: E82 };
   def("laundromat/role", {
     title: "What the bass does",
     blocks: [
@@ -4211,7 +4454,7 @@
       { id: "t1", type: "text", text: "The kick plays on steps 1, 4, 9 and 11. Place bass notes on at least two of those steps. Use \u201CSet pitch\u201D to change a note\u2019s pitch \u2014 it never deletes notes." },
       { id: "grid", type: "grid", lanes: [{ track: "kick", kind: "drum", editable: false }, { track: "bass", kind: "bass" }], stepTicks: SIXTEENTH, bassPitches: BASS_PENTATONIC, check: { kind: "coincide", a: "kick", b: "bass", min: 2 }, listen: true }
     ],
-    work: { from: "fresh", start: userStart({ tempo: 96, lanes: { kick: [1, 4, 9, 11], hatC: E8 }, levels: { hatC: 0.35 } }, "laundromat/lock") }
+    work: { from: "fresh", start: userStart({ tempo: 96, lanes: { kick: [1, 4, 9, 11], hatC: E82 }, levels: { hatC: 0.35 } }, "laundromat/lock") }
   });
   def("laundromat/triads", {
     title: "Build triads",
@@ -4244,7 +4487,7 @@
       { id: "t1", type: "text", text: "Build a four-bar chord progression from C, F, G and Am \u2014 one chord per bar. Any order works. Try starting or ending on C, then listen." },
       { id: "chords", type: "chords", check: { kind: "chordsFilled", bars: 4 }, listen: true }
     ],
-    work: { from: "fresh", start: userStart({ tempo: 92, bars: 4, lanes: { kick: span([1, 9], 4), hatC: span(E8, 4) }, levels: { hatC: 0.35 } }, "laundromat/progression"), toDraft: true }
+    work: { from: "fresh", start: userStart({ tempo: 92, bars: 4, lanes: { kick: span([1, 9], 4), hatC: span(E82, 4) }, levels: { hatC: 0.35 } }, "laundromat/progression"), toDraft: true }
   });
   def("laundromat/bass", {
     title: "Root bass",
@@ -4252,7 +4495,7 @@
       { id: "t1", type: "text", text: "Root bass: under each chord, the bass plays the chord\u2019s letter name. Under C play C, under F play F, under G play G, under Am play A. Put a bass note on the first step of each bar \u2014 use the bar buttons to move between bars." },
       { id: "grid", type: "grid", lanes: [{ track: "bass", kind: "bass" }], stepTicks: SIXTEENTH, bassPitches: BASS_CHOICES, showChords: true, check: { kind: "rootBass", bars: 4 }, listen: true }
     ],
-    work: { from: "draft", start: userStart({ tempo: 92, bars: 4, chords: ["C", "F", "G", "C"], lanes: { kick: span([1, 9], 4), hatC: span(E8, 4) } }, "laundromat/bass"), toDraft: true }
+    work: { from: "draft", start: userStart({ tempo: 92, bars: 4, chords: ["C", "F", "G", "C"], lanes: { kick: span([1, 9], 4), hatC: span(E82, 4) } }, "laundromat/bass"), toDraft: true }
   });
   def("laundromat/soundtrack", {
     title: "Keep your laundromat groove",
@@ -4261,7 +4504,7 @@
       { id: "ed", type: "editor", parts: ["drums", "bass", "harmony"], check: null },
       { id: "keep", type: "keep", label: "Keep my laundromat groove", check: { kind: "hasTracks", tracks: ["drums", "bass", "harmony"] } }
     ],
-    work: { from: "draft", start: userStart({ tempo: 92, bars: 4, chords: ["C", "F", "G", "C"], bass: [[1, 36], [17, 41], [33, 43], [49, 36]], lanes: { kick: span([1, 9], 4), hatC: span(E8, 4) } }, "laundromat/soundtrack") }
+    work: { from: "draft", start: userStart({ tempo: 92, bars: 4, chords: ["C", "F", "G", "C"], bass: [[1, 36], [17, 41], [33, 43], [49, 36]], lanes: { kick: span([1, 9], 4), hatC: span(E82, 4) } }, "laundromat/soundtrack") }
   });
   def("junction/meter", {
     title: "Count in 3 or 4",
@@ -4269,7 +4512,7 @@
       { id: "mentor", type: "mentor", mentor: "ruth", text: "All aboard! I\u2019m Conductor Ruth, a fictional guide. At Rhythm Junction, beats switch tracks \u2014 let\u2019s learn to count them." },
       { id: "t1", type: "text", text: "Meter is how beats group into bars. In 4/4 you count 1-2-3-4. In 3/4 you count 1-2-3. Listen for the strong first beat and count until it comes round again." },
       { id: "q1", type: "quiz", prompt: "Example 1: groups of 3 or 4?", play: waltzExample("m1", "C"), options: [{ id: "3", label: "3" }, { id: "4", label: "4" }], answer: "3" },
-      { id: "q2", type: "quiz", prompt: "Example 2: groups of 3 or 4?", play: ex("meter/4", { tempo: 100, lanes: { kick: [1, 9], snare: [5, 13], hatC: E8 }, vel: { kick: { 1: 127 } } }), options: [{ id: "3", label: "3" }, { id: "4", label: "4" }], answer: "4" },
+      { id: "q2", type: "quiz", prompt: "Example 2: groups of 3 or 4?", play: ex("meter/4", { tempo: 100, lanes: { kick: [1, 9], snare: [5, 13], hatC: E82 }, vel: { kick: { 1: 127 } } }), options: [{ id: "3", label: "3" }, { id: "4", label: "4" }], answer: "4" },
       { id: "q3", type: "quiz", prompt: "Example 3: groups of 3 or 4?", play: ex("meter/3b", { tempo: 110, meter: [3, 4], lanes: { kick: [1], hatC: [1, 5, 9], snare: [9] }, vel: { kick: { 1: 127 } } }), options: [{ id: "3", label: "3" }, { id: "4", label: "4" }], answer: "3" }
     ]
   });
@@ -4331,7 +4574,7 @@
     stop: { id: "havana", phase: "change" },
     blocks: [
       { id: "t1", type: "text", text: "Beats can group in other ways. Eight eighth notes can be counted 2+2+2+2, or 3+3+2: ONE-two-three FOUR-five-six SEVEN-eight." },
-      { id: "q1", type: "quiz", prompt: "How is this pattern grouped?", play: ex("group/332", { tempo: 100, lanes: { kick: [1, 7, 13], hatC: E8 }, vel: { hatC: { 1: 120, 7: 120, 13: 120, 3: 50, 5: 50, 9: 50, 11: 50, 15: 50 } } }), options: [{ id: "2222", label: "2+2+2+2" }, { id: "332", label: "3+3+2" }, { id: "44", label: "4+4" }], answer: "332" },
+      { id: "q1", type: "quiz", prompt: "How is this pattern grouped?", play: ex("group/332", { tempo: 100, lanes: { kick: [1, 7, 13], hatC: E82 }, vel: { hatC: { 1: 120, 7: 120, 13: 120, 3: 50, 5: 50, 9: 50, 11: 50, 15: 50 } } }), options: [{ id: "2222", label: "2+2+2+2" }, { id: "332", label: "3+3+2" }, { id: "44", label: "4+4" }], answer: "332" },
       { id: "h2", type: "text", claim: "H2" },
       { id: "q2", type: "quiz", prompt: "Which one is rumba clave?", options: [
         { id: "a", label: "Example A", demo: ex("clave/son32b", { tempo: 100, lanes: { perc: CLAVE.son32 } }) },
@@ -4387,7 +4630,7 @@
         title: "Sound Card: drum-machine sounds",
         claims: ["T1", "T2"],
         text: "These are Drop the Beat\u2019s own synthesized sounds, inspired by classic drum machines \u2014 they are not recordings of a TR-808. Listen for the long, booming kick, the clap and the cowbell.",
-        demo: ex("808ish", { tempo: 96, lanes: { kick: [1, 11], clap: [5, 13], hatC: E8, perc: [4, 7, 15] }, sounds: { perc: "dtb.cowbell.v1" }, params: { kick: { decay: 1, pitch: 45 } } }),
+        demo: ex("808ish", { tempo: 96, lanes: { kick: [1, 11], clap: [5, 13], hatC: E82, perc: [4, 7, 15] }, sounds: { perc: "dtb.cowbell.v1" }, params: { kick: { decay: 1, pitch: 45 } } }),
         loops: 2,
         label: "Play the demo",
         required: true
@@ -4403,7 +4646,7 @@
     ],
     work: {
       from: "fresh",
-      start: userStart({ tempo: 96, patterns: { A: { lanes: { kick: [1, 11], snare: [5, 13], hatC: E8 }, bass: [[1, 36, 2], [11, 43, 2]] } }, main: "A", sections: [["A", 4, "verse"]], params: { kick: { decay: 0.8 } } }, "studio/kicklab"),
+      start: userStart({ tempo: 96, patterns: { A: { lanes: { kick: [1, 11], snare: [5, 13], hatC: E82 }, bass: [[1, 36, 2], [11, 43, 2]] } }, main: "A", sections: [["A", 4, "verse"]], params: { kick: { decay: 0.8 } } }, "studio/kicklab"),
       toDraft: true
     }
   });
@@ -4415,7 +4658,7 @@
       { id: "t2", type: "text", text: "Now shape the hats. Choose \u201CChange loudness\u201D, then tap hits to make some loud and some soft. Listen to a full loop." },
       { id: "grid", type: "grid", velocity: true, lanes: [{ track: "kick", kind: "drum", editable: false }, { track: "hatC", kind: "drum" }], stepTicks: SIXTEENTH, check: { kind: "velocityLevels", track: "hatC", min: 2 }, listen: true }
     ],
-    work: { from: "fresh", start: userStart({ tempo: 96, lanes: { kick: [1, 9], hatC: E8 } }, "studio/dynamics") }
+    work: { from: "fresh", start: userStart({ tempo: 96, lanes: { kick: [1, 9], hatC: E82 } }, "studio/dynamics") }
   });
   def("studio/song", {
     title: "Build a song",
@@ -4424,7 +4667,7 @@
       { id: "tip", type: "text", kind: "tip", text: "Tip: duplicate pattern A to make a chorus pattern, change it, then set each section\u2019s role and pattern in the arrangement." },
       { id: "song", type: "song", check: { kind: "song", minBars: 8, maxBars: 32 }, listen: true, listenScope: "arrangement" }
     ],
-    work: { from: "draft", start: userStart({ tempo: 96, patterns: { A: { lanes: { kick: [1, 11], snare: [5, 13], hatC: E8 }, bass: [[1, 36, 2], [11, 43, 2]] } }, main: "A", sections: [["A", 4, "verse"]] }, "studio/song"), toDraft: true }
+    work: { from: "draft", start: userStart({ tempo: 96, patterns: { A: { lanes: { kick: [1, 11], snare: [5, 13], hatC: E82 }, bass: [[1, 36, 2], [11, 43, 2]] } }, main: "A", sections: [["A", 4, "verse"]] }, "studio/song"), toDraft: true }
   });
   def("studio/soundtrack", {
     title: "Keep your song",
@@ -4433,7 +4676,7 @@
       { id: "ed", type: "song", check: null },
       { id: "keep", type: "keep", label: "Keep my studio song", check: { kind: "song", minBars: 8, maxBars: 32 } }
     ],
-    work: { from: "draft", start: userStart({ tempo: 96, patterns: { A: { lanes: { kick: [1, 11], snare: [5, 13], hatC: E8 } } }, main: "A", sections: [["A", 4, "verse"]] }, "studio/soundtrack") }
+    work: { from: "draft", start: userStart({ tempo: 96, patterns: { A: { lanes: { kick: [1, 11], snare: [5, 13], hatC: E82 } } }, main: "A", sections: [["A", 4, "verse"]] }, "studio/soundtrack") }
   });
   def("festival/soundcheck", {
     title: "Soundcheck",
@@ -6219,138 +6462,6 @@
     });
   }
 
-  // js/core/challenges.js
-  init_model();
-  init_constants();
-  init_timeline();
-  var cells = (c, track2) => laneCells(getPattern(c, c.main), track2, SIXTEENTH);
-  var has = (c, track2, steps2) => {
-    const set2 = cells(c, track2);
-    return steps2.every((st2) => set2.has(String(st2)));
-  };
-  var drumEvents = (c) => getPattern(c, c.main).events.filter((e) => DRUM_TRACKS.includes(e.track));
-  var hits = (c) => drumEvents(c).length;
-  var bassNotes = (c) => getPattern(c, c.main).events.filter((e) => e.track === "bass").sort((a, b) => a.on - b.on);
-  var backbeatish = (c) => cells(c, "snare").size + cells(c, "clap").size > 0;
-  var percIs = (c, sound) => getTrack(c, "perc").sound === sound;
-  var UNLOCK_NEED = 6;
-  var LEVELS = Object.freeze([
-    {
-      id: "warmup",
-      title: "Level 1: Warm-up",
-      challenges: [
-        { id: "four", title: "Four on the floor", text: "Kick on every beat: steps 1, 5, 9 and 13.", check: (c) => has(c, "kick", [1, 5, 9, 13]) },
-        { id: "offbeat", title: "Off-beat hats", text: "Open hats between the beats: steps 3, 7, 11 and 15.", check: (c) => has(c, "hatO", [3, 7, 11, 15]) },
-        {
-          id: "swing",
-          title: "Swing it",
-          text: "Turn swing up to 60% or more and put at least one hit on an in-between step (2, 4, 6\xA0\u2026), then listen to it bounce.",
-          check: (c) => c.swing >= 60 && getPattern(c, c.main).events.some((e) => isSwungTick(e.on))
-        },
-        { id: "clave", title: "Clave time", text: "Set percussion to Clave and play son clave 3-2: steps 1, 4, 7, 11 and 13.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.son32) },
-        {
-          id: "lock",
-          title: "Lock the bass",
-          text: "Put bass notes on at least two of your kick steps.",
-          check: (c) => {
-            const k = new Set(getPattern(c, c.main).events.filter((e) => e.track === "kick").map((e) => e.on));
-            return bassNotes(c).filter((e) => k.has(e.on)).length >= 2;
-          }
-        },
-        {
-          id: "less",
-          title: "Less is more",
-          text: "A groove with 8 drum hits or fewer \u2014 keep at least one kick and one snare or clap.",
-          check: (c) => {
-            const n = hits(c);
-            return n > 0 && n <= 8 && cells(c, "kick").size > 0 && backbeatish(c);
-          }
-        },
-        { id: "warmuptempo", title: "Warm-up tempo", text: "Set the tempo between 84 and 92 BPM.", check: (c) => c.tempo >= 84 && c.tempo <= 92 },
-        { id: "backbeat", title: "Backbeat", text: "A snare or a clap on beats 2 and 4 (steps 5 and 13).", check: (c) => ["snare", "clap"].some((t) => has(c, t, [5, 13])) }
-      ]
-    },
-    {
-      id: "groove",
-      title: "Level 2: Groove builder",
-      challenges: [
-        {
-          id: "syncopate",
-          title: "Syncopated snap",
-          text: "Put a snare or clap on an in-between step (an even-numbered step: 2, 4, 6 \u2026 16).",
-          check: (c) => ["snare", "clap"].some((t) => [...cells(c, t)].some((x) => Number(x) % 2 === 0))
-        },
-        {
-          id: "fill",
-          title: "Drum fill",
-          text: "Three or more drum hits in the last beat (steps 13\u201316).",
-          check: (c) => drumEvents(c).filter((e) => e.on >= 12 * SIXTEENTH && e.on < 16 * SIXTEENTH).length >= 3
-        },
-        {
-          id: "bassline",
-          title: "Bass line",
-          text: "At least four bass notes using three or more different pitches.",
-          check: (c) => {
-            const b = bassNotes(c);
-            return b.length >= 4 && new Set(b.map((e) => e.midi)).size >= 3;
-          }
-        },
-        { id: "rootdown", title: "Root down", text: "Start the bar with a bass note on step 1.", check: (c) => cells(c, "bass").size > 0 && bassNotes(c).some((e) => e.on === 0) },
-        {
-          id: "halftime",
-          title: "Half-time",
-          text: "Kick on step 1 and a snare only on step 9 \u2014 nowhere else.",
-          check: (c) => has(c, "kick", [1]) && cells(c, "snare").size === 1 && has(c, "snare", [9])
-        },
-        { id: "cowbell", title: "More cowbell", text: "Switch percussion to Cowbell and play at least four cowbell hits.", check: (c) => percIs(c, "dtb.cowbell.v1") && cells(c, "perc").size >= 4 },
-        { id: "uptempo", title: "Up-tempo", text: "Push the tempo to 120 BPM or faster.", check: (c) => c.tempo >= 120 },
-        { id: "stack", title: "Clap stack", text: "Snare and clap together on both step 5 and step 13.", check: (c) => has(c, "snare", [5, 13]) && has(c, "clap", [5, 13]) }
-      ]
-    },
-    {
-      id: "producer",
-      title: "Level 3: Producer",
-      challenges: [
-        { id: "clave23", title: "Son clave 2-3", text: "Clave sound, starting on the two-stroke side: steps 3, 5, 9, 12 and 15.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.son23) },
-        { id: "rumba", title: "Rumba clave", text: "Clave sound, rumba clave 3-2: steps 1, 4, 8, 11 and 13.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.rumba32) },
-        { id: "tresillo", title: "Three-three-two", text: "Kick on steps 1, 4 and 7 \u2014 a 3+3+2 feel in the first half of the bar.", check: (c) => has(c, "kick", [1, 4, 7]) },
-        { id: "fullkit", title: "Full kit", text: "Use all six drum sounds at least once.", check: (c) => DRUM_TRACKS.every((t) => cells(c, t).size > 0) },
-        { id: "busy", title: "Busy bar", text: "Fill the bar with 24 or more drum hits \u2014 then decide if it still grooves.", check: (c) => hits(c) >= 24 },
-        {
-          id: "shuffle",
-          title: "Shuffle",
-          text: "Closed hats on all 16 steps with swing at 62% or more.",
-          check: (c) => c.swing >= 62 && cells(c, "hatC").size === 16
-        },
-        {
-          id: "walkup",
-          title: "Walk-up bass",
-          text: "Four or more bass notes that keep rising in pitch from left to right.",
-          check: (c) => {
-            const b = bassNotes(c);
-            return b.length >= 4 && b.every((e, i) => i === 0 || e.midi > b[i - 1].midi);
-          }
-        },
-        { id: "five", title: "Exactly five", text: "Exactly five drum hits, including a kick and a snare or clap.", check: (c) => hits(c) === 5 && cells(c, "kick").size > 0 && backbeatish(c) }
-      ]
-    }
-  ]);
-  var CHALLENGES = Object.freeze(LEVELS.flatMap((l) => l.challenges));
-  function checkChallenge(id, creation) {
-    const ch = CHALLENGES.find((x) => x.id === id);
-    return !!(ch && creation && ch.check(creation));
-  }
-  function cleanMet(list) {
-    const known = new Set(CHALLENGES.map((c) => c.id));
-    return Array.isArray(list) ? [...new Set(list.filter((x) => typeof x === "string" && known.has(x)))] : [];
-  }
-  function levelUnlocked(index, met) {
-    if (index <= 0) return true;
-    const prev = LEVELS[index - 1];
-    const set2 = new Set(met);
-    return prev.challenges.filter((c) => set2.has(c.id)).length >= UNLOCK_NEED && levelUnlocked(index - 1, met);
-  }
-
   // js/ui/views/machine.js
   init_model();
 
@@ -6492,22 +6603,22 @@
 
   // js/ui/views/machine.js
   var STARTER = Object.freeze({ tempo: 96, lanes: { kick: [1, 9, 11], snare: [5, 13], hatC: [1, 3, 5, 7, 9, 11, 13, 15] } });
-  var E82 = [1, 3, 5, 7, 9, 11, 13, 15];
+  var E83 = [1, 3, 5, 7, 9, 11, 13, 15];
   var E16 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
   var GROOVES = Object.freeze([
     { id: "starter", label: "Starter groove", spec: STARTER },
-    { id: "boombap", label: "Boom bap", spec: { tempo: 90, lanes: { kick: [1, 8, 11], snare: [5, 13], hatC: E82 } } },
+    { id: "boombap", label: "Boom bap", spec: { tempo: 90, lanes: { kick: [1, 8, 11], snare: [5, 13], hatC: E83 } } },
     { id: "house", label: "Four on the floor", spec: { tempo: 122, lanes: { kick: [1, 5, 9, 13], clap: [5, 13], hatO: [3, 7, 11, 15] } } },
-    { id: "halftime", label: "Half-time", spec: { tempo: 140, lanes: { kick: [1, 12], snare: [9], hatC: E82 } } },
+    { id: "halftime", label: "Half-time", spec: { tempo: 140, lanes: { kick: [1, 12], snare: [9], hatC: E83 } } },
     { id: "clave", label: "Clave groove", spec: { tempo: 100, lanes: { perc: CLAVE.son32, kick: [1, 9], hatC: [3, 7, 11, 15] }, perc: "dtb.clave.v1" } },
     { id: "funk", label: "Funk", spec: { tempo: 100, lanes: { kick: [1, 3, 8, 11], snare: [5, 10, 13], hatC: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] } } },
     { id: "trap", label: "Trap (half-time)", spec: { tempo: 140, lanes: { kick: [1, 8, 11, 15], snare: [9], hatC: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], hatO: [7] } } },
-    { id: "dembow", label: "Dembow", spec: { tempo: 96, lanes: { kick: [1, 5, 9, 13], snare: [4, 7, 12, 15], hatC: E82 } } },
+    { id: "dembow", label: "Dembow", spec: { tempo: 96, lanes: { kick: [1, 5, 9, 13], snare: [4, 7, 12, 15], hatC: E83 } } },
     { id: "shuffle", label: "Shuffle (swung hats)", spec: { tempo: 92, swing: 66, lanes: { kick: [1, 9, 11], snare: [5, 13], hatC: E16 } } },
     // hats on every step, so swing has even steps to delay
-    { id: "onedrop", label: "One drop", spec: { tempo: 76, lanes: { kick: [9], snare: [9], hatC: E82 } } },
+    { id: "onedrop", label: "One drop", spec: { tempo: 76, lanes: { kick: [9], snare: [9], hatC: E83 } } },
     { id: "techno", label: "Techno", spec: { tempo: 130, lanes: { kick: [1, 5, 9, 13], hatC: E16, hatO: [3, 7, 11, 15] } } },
-    { id: "disco", label: "Disco", spec: { tempo: 116, lanes: { kick: [1, 5, 9, 13], snare: [5, 13], hatC: E82, hatO: [3, 7, 11, 15] } } },
+    { id: "disco", label: "Disco", spec: { tempo: 116, lanes: { kick: [1, 5, 9, 13], snare: [5, 13], hatC: E83, hatO: [3, 7, 11, 15] } } },
     { id: "afrobeat", label: "Afrobeat", spec: { tempo: 102, lanes: { kick: [1, 6, 9, 14], snare: [5, 13], hatC: E16 } } },
     { id: "empty", label: "Empty grid", spec: { tempo: 96, lanes: {} } }
   ]);
@@ -6980,6 +7091,44 @@
       );
     }
     const stageEl = stage();
+    unit.dataset.skin = currentSkin(app.ws);
+    const skinBox = h("section", { class: "skins", "aria-labelledby": "skin-h", "data-skins": "" });
+    function renderSkins() {
+      const owned = ownedSkins(app.ws);
+      const cur = currentSkin(app.ws);
+      unit.dataset.skin = cur;
+      skinBox.replaceChildren(
+        h("h2", { id: "skin-h" }, "Machine skin"),
+        h("div", { class: "skin-list", role: "radiogroup", "aria-label": "Machine skin" }, SKINS.map((s2) => {
+          const has2 = owned.includes(s2.id);
+          return h(
+            "button",
+            {
+              type: "button",
+              role: "radio",
+              class: ["chip", "skin-chip", has2 ? "" : "locked"],
+              "data-skin-id": s2.id,
+              "aria-checked": s2.id === cur ? "true" : "false",
+              disabled: !has2,
+              title: has2 ? s2.title : `Locked: ${s2.how}`,
+              on: { click: () => {
+                update((ws) => withLook(ws, { skin: s2.id }));
+                renderSkins();
+                announce(`${s2.title} skin on.`);
+              } }
+            },
+            h("span", { class: "skin-swatch", "data-swatch": s2.id, "aria-hidden": "true" }),
+            has2 ? s2.title : `${s2.title} \u{1F512}`
+          );
+        })),
+        h("ul", { class: "small muted skin-how" }, SKINS.filter((s2) => !owned.includes(s2.id)).map((s2) => h("li", null, `${s2.title}: ${s2.how}`))),
+        h("p", { class: "small muted" }, `${owned.length} of ${SKINS.length} skins earned. Skins only change how the machine looks.`)
+      );
+    }
+    track(onChange(() => {
+      if (currentSkin(app.ws) !== unit.dataset.skin || ownedSkins(app.ws).length !== skinBox.querySelectorAll(".skin-chip:not(.locked)").length) renderSkins();
+    }));
+    renderSkins();
     add(
       unit,
       h(
@@ -7032,6 +7181,7 @@
       crowdBox,
       unit,
       challengeBox,
+      skinBox,
       links(() => adoptedId)
     ));
     refresh();
@@ -9780,83 +9930,6 @@
   init_build();
   init_model();
   init_constants();
-
-  // js/core/match.js
-  init_constants();
-  var E83 = [1, 3, 5, 7, 9, 11, 13, 15];
-  var FOUR = [1, 5, 9, 13];
-  var MATCH_LEVELS = Object.freeze([
-    { id: "warmup", title: "Warm-up ears", rounds: [
-      { id: "pulse", title: "The pulse", tempo: 100, lanes: { kick: FOUR } },
-      { id: "backbeat", title: "Kick and snare", tempo: 96, lanes: { kick: [1, 9], snare: [5, 13] } },
-      { id: "hats", title: "Add the hats", tempo: 96, lanes: { kick: [1, 9], snare: [5, 13], hatC: E83 } },
-      { id: "pickup", title: "The pickup kick", tempo: 90, lanes: { kick: [1, 8, 11], snare: [5, 13] } }
-    ] },
-    { id: "detective", title: "Groove detective", rounds: [
-      { id: "house", title: "Four on the floor", tempo: 122, lanes: { kick: FOUR, clap: [5, 13], hatO: [3, 7, 11, 15] } },
-      { id: "halftime", title: "Half-time", tempo: 140, lanes: { kick: [1, 12], snare: [9], hatC: E83 } },
-      { id: "clave", title: "Clave and kick", tempo: 100, lanes: { perc: CLAVE.son32, kick: [1, 9] }, sounds: { perc: "dtb.clave.v1" } },
-      { id: "dembow", title: "Dembow", tempo: 96, lanes: { kick: FOUR, snare: [4, 7, 12, 15] } }
-    ] },
-    { id: "master", title: "Master ears", rounds: [
-      { id: "funk", title: "Funk", tempo: 100, lanes: { kick: [1, 3, 8, 11], snare: [5, 10, 13], hatC: E83 } },
-      { id: "trap", title: "Trap hats", tempo: 140, lanes: { kick: [1, 8, 11], snare: [9], hatC: [1, 3, 5, 7, 9, 11, 13, 14, 15, 16] } },
-      { id: "afro", title: "Afro groove", tempo: 102, lanes: { kick: [1, 6, 9, 14], snare: [5, 13], perc: [3, 7, 11, 15] } },
-      { id: "rumba", title: "2-3 clave", tempo: 100, lanes: { perc: CLAVE.rumba23, kick: [1, 9], hatC: [3, 7, 11, 15] }, sounds: { perc: "dtb.clave.v1" } }
-    ] }
-  ]);
-  var MATCH_ROUNDS = Object.freeze(MATCH_LEVELS.flatMap((l) => l.rounds.map((r) => ({ ...r, level: l.id }))));
-  var roundById = (id) => MATCH_ROUNDS.find((r) => r.id === id) || null;
-  var roundLanes = (round) => Object.keys(round.lanes);
-  function targetCells(round) {
-    const out = /* @__PURE__ */ new Set();
-    for (const [t, steps2] of Object.entries(round.lanes)) for (const s2 of steps2) out.add(`${t}:${s2}`);
-    return out;
-  }
-  function playerCells(pattern, tracks) {
-    const out = /* @__PURE__ */ new Set();
-    for (const e of pattern.events) {
-      if (!tracks.includes(e.track)) continue;
-      out.add(e.on % SIXTEENTH ? `${e.track}:off${e.on}` : `${e.track}:${e.on / SIXTEENTH + 1}`);
-    }
-    return out;
-  }
-  function compareRound(round, pattern) {
-    const tracks = roundLanes(round);
-    const target = targetCells(round);
-    const player = playerCells(pattern, tracks);
-    let inter = 0;
-    for (const c of player) if (target.has(c)) inter++;
-    const union = target.size + player.size - inter;
-    const lanes = tracks.map((t) => {
-      const tc = [...target].filter((c) => c.startsWith(`${t}:`));
-      const pc = [...player].filter((c) => c.startsWith(`${t}:`));
-      const inPlace = pc.filter((c) => target.has(c)).length;
-      return { track: t, inPlace, missing: tc.length - inPlace, extra: pc.length - inPlace, of: tc.length };
-    });
-    return { accuracy: union ? inter / union : 0, exact: lanes.every((l) => !l.missing && !l.extra), lanes };
-  }
-  function starsFor(cmp, hints) {
-    if (cmp.exact) return Math.max(1, 3 - hints);
-    const base = cmp.accuracy >= 0.75 ? 2 : cmp.accuracy >= 0.5 ? 1 : 0;
-    return Math.max(0, base - hints);
-  }
-  function cleanBest(raw) {
-    const out = {};
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
-    for (const r of MATCH_ROUNDS) {
-      const v = raw[r.id];
-      if (Number.isInteger(v) && v >= 1 && v <= 3) out[r.id] = v;
-    }
-    return out;
-  }
-  function roundOpen(id, best) {
-    const i = MATCH_ROUNDS.findIndex((r) => r.id === id);
-    return i === 0 || i > 0 && (best[MATCH_ROUNDS[i - 1].id] || 0) >= 1;
-  }
-  var totalStars = (best) => Object.values(best).reduce((a, b) => a + b, 0);
-
-  // js/ui/views/match.js
   var matchExt = (ws) => ws.ext && ws.ext.match && typeof ws.ext.match === "object" ? ws.ext.match : {};
   var bestOf = (ws) => cleanBest(matchExt(ws).best);
   var starText = (n) => "\u2605".repeat(n) + "\u2606".repeat(3 - n);
@@ -10167,6 +10240,10 @@
         "DJ Penny's challenges sit under the beat machine: 24 in three levels. A challenge counts when one of your edits meets it. Meet six in a level to open the next."
       ),
       sec(
+        "Machine skins",
+        "Under the challenges you can change how the drum machine looks. Classic is yours from the start; six more skins are earned by playing (finishing Block Party, meeting challenges, an encore from the crowd, Groove Match stars). Locked skins say how to earn them."
+      ),
+      sec(
         "Groove Match",
         "Groove Match (in the menu) trains your ears. Hear a groove to the end, rebuild it on the grid, then press Check: each lane tells you what is in place, missing or extra. An exact match earns 3 stars. Stuck? Show one lane, for one star less. Earn a star to open the next round; try any round as often as you like."
       ),
@@ -10298,6 +10375,12 @@
       }
       if (app.save.status !== "conflict") conflictShown = false;
     });
+    onChange(() => queueMicrotask(() => {
+      const fresh = app.mode === "writer" && !app.hold ? newSkins(app.ws) : [];
+      if (!fresh.length) return;
+      update((ws) => withLook(ws, { seen: fresh }));
+      for (const id of fresh) toast(`New machine skin: ${SKINS.find((s2) => s2.id === id).title}. Pick it on the beat machine.`);
+    }));
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", applySettings);
     startRouter(main);
     if (new URLSearchParams(location.search).has("test")) {

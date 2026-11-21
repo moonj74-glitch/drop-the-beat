@@ -8,6 +8,7 @@ import { stepGrid } from '../grid.js';
 import { createDoc } from '../widgets.js';
 import { onPlayhead, newSourceId, exampleButton } from '../player.js';
 import { track, viewSignal } from '../scope.js';
+import { SKINS, ownedSkins, currentSkin, withLook } from '../../core/look.js';
 import { cancelSpeech } from '../speech.js';
 import { engine } from '../../audio/engine.js';
 import { buildTimeline, isSwungTick } from '../../core/timeline.js';
@@ -419,6 +420,27 @@ export function machineView(main) {
 
   const stageEl = courtyardStage();
 
+  // ---- machine skins: earned through play, equipped at once (ext.look.skin) -------------
+  unit.dataset.skin = currentSkin(app.ws);
+  const skinBox = h('section', { class: 'skins', 'aria-labelledby': 'skin-h', 'data-skins': '' });
+  function renderSkins() {
+    const owned = ownedSkins(app.ws);
+    const cur = currentSkin(app.ws);
+    unit.dataset.skin = cur;
+    skinBox.replaceChildren(
+      h('h2', { id: 'skin-h' }, 'Machine skin'),
+      h('div', { class: 'skin-list', role: 'radiogroup', 'aria-label': 'Machine skin' }, SKINS.map((s) => {
+        const has = owned.includes(s.id);
+        return h('button', { type: 'button', role: 'radio', class: ['chip', 'skin-chip', has ? '' : 'locked'], 'data-skin-id': s.id, 'aria-checked': s.id === cur ? 'true' : 'false', disabled: !has,
+          title: has ? s.title : `Locked: ${s.how}`, on: { click: () => { update((ws) => withLook(ws, { skin: s.id })); renderSkins(); announce(`${s.title} skin on.`); } } },
+        h('span', { class: 'skin-swatch', 'data-swatch': s.id, 'aria-hidden': 'true' }), has ? s.title : `${s.title} 🔒`);
+      })),
+      h('ul', { class: 'small muted skin-how' }, SKINS.filter((s) => !owned.includes(s.id)).map((s) => h('li', null, `${s.title}: ${s.how}`))),
+      h('p', { class: 'small muted' }, `${owned.length} of ${SKINS.length} skins earned. Skins only change how the machine looks.`));
+  }
+  track(onChange(() => { if (currentSkin(app.ws) !== unit.dataset.skin || ownedSkins(app.ws).length !== skinBox.querySelectorAll('.skin-chip:not(.locked)').length) renderSkins(); }));
+  renderSkins();
+
   // The machine itself: one hardware-style unit holding the display, transport, pads and
   // the step sequencer. Purely visual grouping; every control keeps its label and behaviour.
   add(unit,
@@ -447,6 +469,7 @@ export function machineView(main) {
     crowdBox,
     unit,
     challengeBox,
+    skinBox,
     links(() => adoptedId)));
   refresh();
   renderTransport();

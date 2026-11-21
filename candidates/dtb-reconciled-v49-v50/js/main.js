@@ -1,5 +1,7 @@
 // Drop the Beat — entry point.
-import { app, boot, onChange } from './ui/app.js';
+import { app, boot, onChange, update } from './ui/app.js';
+import { toast } from './ui/dom.js';
+import { SKINS, newSkins, withLook } from './core/look.js';
 import { buildShell, applySettings } from './ui/shell.js';
 import { startRouter } from './ui/router.js';
 import { installPointerGuard } from './ui/guard.js';
@@ -20,6 +22,13 @@ async function start() {
     if (kind === 'save' && app.save.status === 'conflict' && !conflictShown) { conflictShown = true; openConflictDialog(); }
     if (app.save.status !== 'conflict') conflictShown = false;
   });
+  // Announce each newly earned machine skin once, wherever it was earned.
+  onChange(() => queueMicrotask(() => {
+    const fresh = app.mode === 'writer' && !app.hold ? newSkins(app.ws) : [];
+    if (!fresh.length) return;
+    update((ws) => withLook(ws, { seen: fresh }));
+    for (const id of fresh) toast(`New machine skin: ${SKINS.find((s) => s.id === id).title}. Pick it on the beat machine.`);
+  }));
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applySettings);
   startRouter(main);
   if (new URLSearchParams(location.search).has('test')) {

@@ -92,6 +92,8 @@ export function helpView(main) {
       'Perform it for the crowd plays your loop twice and the crowd responds at the end. Your best show is remembered.'),
     sec('Challenges',
       'DJ Penny\'s challenges sit under the beat machine: 24 in three levels. A challenge counts when one of your edits meets it. Meet six in a level to open the next.'),
+    sec('Machine skins',
+      'Under the challenges you can change how the drum machine looks. Classic is yours from the start; six more skins are earned by playing (finishing Block Party, meeting challenges, an encore from the crowd, Groove Match stars). Locked skins say how to earn them.'),
     sec('Groove Match',
       'Groove Match (in the menu) trains your ears. Hear a groove to the end, rebuild it on the grid, then press Check: each lane tells you what is in place, missing or extra. An exact match earns 3 stars. Stuck? Show one lane, for one star less. Earn a star to open the next round; try any round as often as you like.'),
     sec('Learn',
