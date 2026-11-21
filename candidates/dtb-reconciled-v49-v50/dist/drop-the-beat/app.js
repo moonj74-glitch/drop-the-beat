@@ -1346,9 +1346,9 @@
   }
   function describeCreation(c) {
     const bars = c.sections.length ? arrangementBars(c) : getPattern(c, c.main).bars;
-    const used = /* @__PURE__ */ new Set();
-    for (const p of c.patterns) for (const e of p.events) used.add(e.track);
-    return { patterns: c.patterns.length, sections: c.sections.length, bars, tracks: TRACK_IDS.filter((t) => used.has(t)) };
+    const used2 = /* @__PURE__ */ new Set();
+    for (const p of c.patterns) for (const e of p.events) used2.add(e.track);
+    return { patterns: c.patterns.length, sections: c.sections.length, bars, tracks: TRACK_IDS.filter((t) => used2.has(t)) };
   }
   function audibleTracks(c) {
     const pids = c.sections.length ? new Set(c.sections.map((s2) => s2.pattern)) : /* @__PURE__ */ new Set([c.main]);
@@ -4238,12 +4238,12 @@
   function twoNotes(seed, a, b) {
     return ex(`two/${seed}`, { tempo: 90, melody: [[1, a, 2], [4, b, 3]] });
   }
-  function progression(seed, chords, { tempo = 92, drums = true } = {}) {
+  function progression(seed, chords, { tempo = 92, drums: drums2 = true } = {}) {
     const bars = chords.length;
     return ex(`prog/${seed}`, {
       tempo,
       bars,
-      lanes: drums ? { kick: span([1, 9], bars), hatC: span(E82, bars) } : {},
+      lanes: drums2 ? { kick: span([1, 9], bars), hatC: span(E82, bars) } : {},
       levels: { hatC: 0.35 },
       chords,
       bass: chords.map((ch, b) => [b * 16 + 1, CHORDS[ch].bass, 8])
@@ -5515,8 +5515,8 @@
     }
     function selectedBassPitch() {
       if (state.bassMode === "pitch" && state.bassSelected !== null) {
-        const evs = laneMap(pattern(), "bass", opts.stepTicks).get(state.bassSelected + state.bar * stepsPerBar());
-        if (evs && evs.length) return evs[0].midi;
+        const evs2 = laneMap(pattern(), "bass", opts.stepTicks).get(state.bassSelected + state.bar * stepsPerBar());
+        if (evs2 && evs2.length) return evs2[0].midi;
       }
       return state.bassBrush;
     }
@@ -5543,26 +5543,26 @@
       const editable = ln.editable !== false;
       const label = ln.kind === "chord" ? opts.chordLabel || "Chords" : TRACK_LABELS[ln.track];
       const tr = getTrack(opts.getCreation(), ln.track === "chord" ? "harmony" : ln.track);
-      const cells2 = [];
+      const cells3 = [];
       const beat = beatEvery();
       for (let i = 0; i < n; i++) {
         const step = offset + i;
-        const evs = map.get(step) || [];
-        const on = evs.length > 0;
+        const evs2 = map.get(step) || [];
+        const on = evs2.length > 0;
         let text = "";
         let desc = on ? "on" : "off";
         if (ln.kind === "bass" && on) {
-          text = midiName(evs[0].midi);
-          desc = midiName(evs[0].midi);
+          text = midiName(evs2[0].midi);
+          desc = midiName(evs2[0].midi);
         }
         if (ln.kind === "chord" && on) {
-          const nm = recognizeChord(evs.map((e) => e.midi));
+          const nm = recognizeChord(evs2.map((e) => e.midi));
           text = nm || "\u266A";
           desc = nm ? `${nm} chord` : "custom chord";
         }
         if (opts.velocity && on && ln.kind === "drum") {
-          text = velLabel(evs[0].vel)[0].toUpperCase();
-          desc = `on, ${velLabel(evs[0].vel)}`;
+          text = velLabel(evs2[0].vel)[0].toUpperCase();
+          desc = `on, ${velLabel(evs2[0].vel)}`;
         }
         const selected = ln.kind === "bass" && state.bassMode === "pitch" && state.bassSelected === i || ln.kind === "chord" && state.chordMode === "set" && state.chordSelected === i;
         const isHint = opts.hint && opts.hint.track === ln.track && opts.hint.step === step + 1;
@@ -5574,9 +5574,9 @@
           selected ? "selected" : "",
           isHint ? "hint" : "",
           playBar === state.bar && playStep === i ? "now" : "",
-          opts.velocity && on ? `vel-${velLabel(evs[0].vel)}` : ""
+          opts.velocity && on ? `vel-${velLabel(evs2[0].vel)}` : ""
         ];
-        cells2.push(h("button", {
+        cells3.push(h("button", {
           type: "button",
           class: cls,
           key: `cell-${ln.track}-${step}`,
@@ -5601,7 +5601,7 @@
           h("span", { class: "lane-name" }, label, editable ? "" : " (listen only)", tr && tr.mute ? " \u2014 muted" : ""),
           state.part === ln.track ? laneControls(ln) : null
         ),
-        h("div", { class: "cells", role: "group", "aria-label": `${label} steps`, style: { "--steps": String(n), "--cols-mid": String(n > 8 ? n / 2 : n), "--cols-narrow": String(n % 4 === 0 && n > 8 ? 4 : n > 8 ? n / 2 : n) } }, cells2)
+        h("div", { class: "cells", role: "group", "aria-label": `${label} steps`, style: { "--steps": String(n), "--cols-mid": String(n > 8 ? n / 2 : n), "--cols-narrow": String(n % 4 === 0 && n > 8 ? 4 : n > 8 ? n / 2 : n) } }, cells3)
       );
     }
     function cellClick(ln, step, i, on) {
@@ -5778,8 +5778,8 @@
         );
         for (let i = 0; i < n; i++) {
           const step = offset + i;
-          const evs = map.get(step) || [];
-          const on = evs.some((e) => e.midi === midi);
+          const evs2 = map.get(step) || [];
+          const on = evs2.some((e) => e.midi === midi);
           const isHint = hint && hint() && hint().step === step + 1 && hint().midi === midi;
           row.append(h("button", {
             type: "button",
@@ -6462,6 +6462,64 @@
     });
   }
 
+  // js/core/today.js
+  init_model();
+  init_constants();
+  init_timeline();
+  var evs = (c) => getPattern(c, c.main).events;
+  var cells2 = (c, track2) => laneCells(getPattern(c, c.main), track2, SIXTEENTH);
+  var drums = (c) => evs(c).filter((e) => DRUM_TRACKS.includes(e.track));
+  var bass = (c) => evs(c).filter((e) => e.track === "bass");
+  var used = (c) => new Set(evs(c).filter((e) => e.track === "bass" || DRUM_TRACKS.includes(e.track)).map((e) => e.track));
+  var backbeat = (c) => cells2(c, "snare").size + cells2(c, "clap").size > 0;
+  var percIs2 = (c, sound) => getTrack(c, "perc").sound === sound;
+  var TODAY_PROMPTS = Object.freeze([
+    { id: "three", title: "Only three sounds", text: "Use exactly three sounds (drums or bass), nothing else.", check: (c) => used(c).size === 3 },
+    {
+      id: "swing90",
+      title: "90 BPM with swing",
+      text: "Tempo 88 to 92 BPM, swing 58% or more, and at least one hit on an in-between step.",
+      check: (c) => c.tempo >= 88 && c.tempo <= 92 && c.swing >= 58 && evs(c).some((e) => isSwungTick(e.on))
+    },
+    { id: "nokick", title: "No kick", text: "A groove with no kick at all: six or more drum hits, with a snare or clap.", check: (c) => cells2(c, "kick").size === 0 && drums(c).length >= 6 && backbeat(c) },
+    { id: "bassleads", title: "Bass leads", text: "Six or more bass notes and no more than six drum hits.", check: (c) => bass(c).length >= 6 && drums(c).length <= 6 },
+    { id: "fastlight", title: "Fast and light", text: "Tempo 130 BPM or faster, with 10 drum hits or fewer (at least one).", check: (c) => c.tempo >= 130 && drums(c).length >= 1 && drums(c).length <= 10 },
+    { id: "slowjam", title: "Slow jam", text: "Tempo 75 BPM or slower, with a kick and a snare or clap.", check: (c) => c.tempo <= 75 && cells2(c, "kick").size > 0 && backbeat(c) },
+    { id: "hats16", title: "Sixteen hats", text: "Closed hats on all 16 steps, at 100 BPM or slower.", check: (c) => cells2(c, "hatC").size === 16 && c.tempo <= 100 },
+    { id: "claveday", title: "Clave day", text: "Set percussion to Clave, play three or more clave hits, and keep a kick.", check: (c) => percIs2(c, "dtb.clave.v1") && cells2(c, "perc").size >= 3 && cells2(c, "kick").size > 0 },
+    { id: "cowbass", title: "Cowbell and bass", text: "Set percussion to Cowbell with two or more hits, plus two or more bass notes.", check: (c) => percIs2(c, "dtb.cowbell.v1") && cells2(c, "perc").size >= 2 && bass(c).length >= 2 },
+    { id: "fronthalf", title: "Front-loaded", text: "Five or more drum hits, all in the first half of the bar (steps 1 to 8).", check: (c) => drums(c).length >= 5 && drums(c).every((e) => e.on < 8 * SIXTEENTH) },
+    { id: "between", title: "In-betweens", text: "Four or more drum hits on in-between steps (2, 4, 6 \u2026 16).", check: (c) => drums(c).filter((e) => isSwungTick(e.on)).length >= 4 },
+    { id: "clapback", title: "Clap back", text: "Claps on steps 5 and 13, and no snare.", check: (c) => cells2(c, "clap").has("5") && cells2(c, "clap").has("13") && cells2(c, "snare").size === 0 },
+    { id: "seven", title: "Lucky seven", text: "Exactly seven drum hits, plus at least one bass note.", check: (c) => drums(c).length === 7 && bass(c).length >= 1 },
+    { id: "openup", title: "Open up", text: "Open hats on three or more steps, and no closed hats.", check: (c) => cells2(c, "hatO").size >= 3 && cells2(c, "hatC").size === 0 }
+  ]);
+  var DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  var pad = (n) => String(n).padStart(2, "0");
+  var dayKey = (d = /* @__PURE__ */ new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  var dayNumber = (key) => {
+    const m = DAY_RE.exec(key);
+    return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) : null;
+  };
+  function promptFor(key) {
+    const n = dayNumber(key) ?? 0;
+    const len = TODAY_PROMPTS.length;
+    return TODAY_PROMPTS[(n * 5 % len + len) % len];
+  }
+  function todayExt(ws) {
+    const t = ws && ws.ext && ws.ext.today;
+    const ok = t && typeof t === "object" && !Array.isArray(t);
+    const last = ok && typeof t.last === "string" && dayNumber(t.last) !== null ? t.last : null;
+    const total = ok && Number.isInteger(t.total) && t.total >= 0 && t.total <= 1e5 ? t.total : 0;
+    return { last, total: last ? Math.max(total, 1) : total };
+  }
+  var madeToday = (ws, key) => todayExt(ws).last === key;
+  function withTodayMade(ws, key) {
+    const cur = todayExt(ws);
+    if (cur.last === key) return ws;
+    return { ...ws, ext: { ...ws.ext || {}, today: { last: key, total: cur.total + 1 } } };
+  }
+
   // js/ui/views/machine.js
   init_model();
 
@@ -6495,7 +6553,7 @@
     const hatO = set(c, "hatO");
     const perc = set(c, "perc");
     const p = getPattern(c, c.main);
-    const bass = p ? p.events.filter((e) => e.track === "bass") : [];
+    const bass2 = p ? p.events.filter((e) => e.track === "bass") : [];
     const kickOn = new Set(p ? p.events.filter((e) => e.track === "kick").map((e) => e.on) : []);
     const back = /* @__PURE__ */ new Set([...snare, ...clap]);
     const hats = /* @__PURE__ */ new Set([...hatC, ...hatO]);
@@ -6508,7 +6566,7 @@
       drive: hasAll(hats, [1, 3, 5, 7, 9, 11, 13, 15]),
       offhats: hasAll(hatO, [3, 7, 11, 15]),
       synco: steps(kick).some((n) => (n - 1) % 4 !== 0) || steps(back).some((n) => n % 2 === 0),
-      bassLock: bass.filter((e) => kickOn.has(e.on)).length >= 2,
+      bassLock: bass2.filter((e) => kickOn.has(e.on)).length >= 2,
       swing: c.swing >= 58 && hats.size >= 4 && swungHit,
       perc: perc.size >= 3
     };
@@ -6728,7 +6786,7 @@
       { class: "pads", role: "group", "aria-label": "Drum pads (live sounds; they do not add notes)" },
       DRUM_TRACKS.map((tid) => {
         const label = tid === "perc" ? `Percussion (${SOUNDS[getTrack(current(), "perc").sound].label})` : TRACK_LABELS[tid];
-        const pad = h(
+        const pad2 = h(
           "button",
           { type: "button", class: ["pad", `lane-${tid}`], "data-pad": tid, "aria-keyshortcuts": PAD_KEYS[tid], "aria-label": `${label} pad. Shortcut key ${PAD_KEYS[tid]}.` },
           h("span", { class: "pad-label" }, label),
@@ -6736,39 +6794,39 @@
         );
         let pointerPressed = false;
         let keyHeld = false;
-        pad.addEventListener("pointerdown", (e) => {
+        pad2.addEventListener("pointerdown", (e) => {
           if (e.button !== 0) return;
           pointerPressed = true;
-          trigger(tid, pad);
+          trigger(tid, pad2);
         });
-        pad.addEventListener("pointercancel", () => {
+        pad2.addEventListener("pointercancel", () => {
           pointerPressed = false;
         });
-        pad.addEventListener("keydown", (e) => {
+        pad2.addEventListener("keydown", (e) => {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
           if (e.repeat || keyHeld) return;
           keyHeld = true;
-          trigger(tid, pad);
+          trigger(tid, pad2);
         });
-        pad.addEventListener("keyup", (e) => {
+        pad2.addEventListener("keyup", (e) => {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
           keyHeld = false;
         });
-        pad.addEventListener("blur", () => {
+        pad2.addEventListener("blur", () => {
           keyHeld = false;
           pointerPressed = false;
         });
-        pad.addEventListener("click", (e) => {
+        pad2.addEventListener("click", (e) => {
           if (pointerPressed) {
             pointerPressed = false;
             return;
           }
           if (keyHeld) return;
-          trigger(tid, pad);
+          trigger(tid, pad2);
         });
-        return pad;
+        return pad2;
       })
     );
     document.addEventListener("keydown", (e) => {
@@ -6901,6 +6959,7 @@
       const main2 = c.patterns.find((p) => p.id === c.main);
       swingHint.hidden = !(c.swing > 50 && main2 && !main2.events.some((e) => isSwungTick(e.on)));
       renderChallenge();
+      renderToday();
       const percPad = pads.querySelector('[data-pad="perc"] .pad-label');
       if (percPad) percPad.textContent = `Percussion (${SOUNDS[getTrack(c, "perc").sound].label})`;
       nameLine.textContent = adoptedId ? `Your beat: ${renderName(c.name)}, in your library.` : "Starter groove \u2014 change anything. Your first edit adds it to your library.";
@@ -7010,6 +7069,37 @@
       saveLine.replaceChildren(...kids);
     }
     track(onChange(() => renderSave()));
+    let todayLast = null;
+    const todayBox = h("section", { class: "challenge today", "aria-labelledby": "today-h", "data-today": "" });
+    function renderToday() {
+      const key = dayKey();
+      const p = promptFor(key);
+      const ok = p.check(current());
+      if (todayLast === null || todayLast.key !== key) todayLast = { key, ok };
+      if (ok && !todayLast.ok && !madeToday(app.ws, key)) {
+        update((ws) => withTodayMade(ws, key));
+        announce(`Today\u2019s Beat made: ${p.title}!`);
+        toast(`\u2605 Today\u2019s Beat: ${p.title}`);
+        if (stageEl && stageEl.celebrate) stageEl.celebrate();
+      }
+      todayLast.ok = ok;
+      const made = madeToday(app.ws, key);
+      const { total } = todayExt(app.ws);
+      todayBox.replaceChildren(
+        h("h2", { id: "today-h" }, `Today\u2019s Beat: ${p.title}`),
+        h("p", { "data-today-id": p.id }, p.text),
+        h(
+          "p",
+          { class: ["ch-status", ok ? "ok" : ""], "data-today-made": made ? "yes" : "no" },
+          ok ? "\u2605 You made Today\u2019s Beat! Play it loud." : made ? "\u2605 Made today. Your beat has changed since; that\u2019s fine." : "\u2606 Not yet. Edit your beat to make it."
+        ),
+        h(
+          "p",
+          { class: "small muted", "data-today-total": "" },
+          `${total ? `Days you\u2019ve made Today\u2019s Beat: ${total}. ` : ""}A new prompt comes each day. Skipping a day costs nothing.`
+        )
+      );
+    }
     const metSet = () => new Set(cleanMet(machineExt(app.ws).met));
     const firstOpenLevel = () => {
       let i = 0;
@@ -7180,6 +7270,7 @@
       stageEl,
       crowdBox,
       unit,
+      todayBox,
       challengeBox,
       skinBox,
       links(() => adoptedId)
@@ -7616,10 +7707,10 @@
       return d >= need ? OK : no(`Change at least ${need} steps from the starting beat (${d} so far).`, { changes: d });
     },
     ab(check, c) {
-      const used = [...new Set(c.sections.map((s2) => s2.pattern))];
+      const used2 = [...new Set(c.sections.map((s2) => s2.pattern))];
       if (c.sections.length < 2) return no("Arrange at least two sections (for example A then B).");
-      if (used.length < 2) return no("Use two different patterns in the arrangement \u2014 make a B pattern first.");
-      const differs = used.some((x, i) => used.slice(i + 1).some((y) => {
+      if (used2.length < 2) return no("Use two different patterns in the arrangement \u2014 make a B pattern first.");
+      const differs = used2.some((x, i) => used2.slice(i + 1).some((y) => {
         const a = getPattern(c, x);
         const b = getPattern(c, y);
         const ka = new Set(a.events.map((e) => `${e.track}|${e.on}|${e.midi ?? ""}`));
@@ -7667,10 +7758,10 @@
     waltz(check, c) {
       const p = mainPattern(c);
       if (p.meter.num !== 3 || p.meter.den !== 4) return no("This needs a 3/4 bar.");
-      const bass = laneMap(p, "bass", EIGHTH);
+      const bass2 = laneMap(p, "bass", EIGHTH);
       const chord = laneMap(p, "harmony", EIGHTH);
       const missing = [];
-      if (!bass.has(0)) missing.push("a bass note on step 1 (beat 1, \u201Coom\u201D)");
+      if (!bass2.has(0)) missing.push("a bass note on step 1 (beat 1, \u201Coom\u201D)");
       if (!chord.has(2)) missing.push("a chord on step 3 (beat 2, \u201Cpah\u201D)");
       if (!chord.has(4)) missing.push("a chord on step 5 (beat 3, \u201Cpah\u201D)");
       return missing.length ? no(`Add ${missing.join(" and ")}.`) : OK;
@@ -9686,14 +9777,14 @@
     const colors = { kick: "#ff8a3d", snare: "#ff6fae", clap: "#ffd166", hatC: "#4fd1c5", hatO: "#67b7ff", perc: "#a7e35a", bass: "#b48cff" };
     const bt = p.meter.num * (4 / p.meter.den) * 96;
     const steps2 = Math.max(1, Math.round(bt / 24));
-    const cells2 = [];
+    const cells3 = [];
     rows.forEach((t, r) => {
       for (const e of p.events) {
         if (e.track !== t || e.on >= bt) continue;
-        cells2.push(s("rect", { x: e.on / 24 * (64 / steps2) + 0.5, y: r * 6 + 1, width: Math.max(2, 64 / steps2 - 1), height: 4.5, rx: 1, fill: colors[t] }));
+        cells3.push(s("rect", { x: e.on / 24 * (64 / steps2) + 0.5, y: r * 6 + 1, width: Math.max(2, 64 / steps2 - 1), height: 4.5, rx: 1, fill: colors[t] }));
       }
     });
-    return svg("0 0 64 44", [s("rect", { x: 0, y: 0, width: 64, height: 44, rx: 6, fill: "#262040" }), ...cells2], { width: 64, height: 44, class: "lib-thumb" });
+    return svg("0 0 64 44", [s("rect", { x: 0, y: 0, width: 64, height: 44, rx: 6, fill: "#262040" }), ...cells3], { width: 64, height: 44, class: "lib-thumb" });
   }
 
   // js/ui/views/data.js
@@ -10240,6 +10331,10 @@
       sec(
         "Challenges",
         "DJ Penny's challenges sit under the beat machine: 24 in three levels. A challenge counts when one of your edits meets it. Meet six in a level to open the next."
+      ),
+      sec(
+        "Today\u2019s Beat",
+        "On the beat machine, above DJ Penny\u2019s challenges, there is one small prompt for today, picked from your device\u2019s date (for example only three sounds, or 90 BPM with swing). Edit your beat to make it. A new prompt comes each day. There is no streak: skipping a day costs nothing."
       ),
       sec(
         "Machine skins",

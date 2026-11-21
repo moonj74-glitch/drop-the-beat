@@ -92,6 +92,8 @@ export function helpView(main) {
       'Perform it for the crowd plays your loop twice and the crowd responds at the end. Your best show is remembered.'),
     sec('Challenges',
       'DJ Penny\'s challenges sit under the beat machine: 24 in three levels. A challenge counts when one of your edits meets it. Meet six in a level to open the next.'),
+    sec('Today’s Beat',
+      'On the beat machine, above DJ Penny’s challenges, there is one small prompt for today, picked from your device’s date (for example only three sounds, or 90 BPM with swing). Edit your beat to make it. A new prompt comes each day. There is no streak: skipping a day costs nothing.'),
     sec('Machine skins',
       'Under the challenges you can change how the drum machine looks. Classic is yours from the start; six more skins are earned by playing (finishing Block Party, meeting challenges, an encore from the crowd, Groove Match stars). Locked skins say how to earn them.'),
     sec('Groove Match',

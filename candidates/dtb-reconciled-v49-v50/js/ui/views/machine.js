@@ -25,6 +25,7 @@ import { pennyArt } from '../art.js';
 import { stage as courtyardStage } from '../stage.js';
 import { openExportDialog, openShareDialog } from '../exporter.js';
 import { LEVELS, checkChallenge, cleanMet, levelUnlocked, UNLOCK_NEED } from '../../core/challenges.js';
+import { dayKey, promptFor, todayExt, madeToday, withTodayMade } from '../../core/today.js';
 import { setSwing, setTrack } from '../../core/model.js';
 import { CLAVE } from '../../core/scoring.js';
 import { readGroove, describeChange, nextIdea, showReaction, applyIdea, ideaId } from '../../core/vibe.js';
@@ -282,6 +283,7 @@ export function machineView(main) {
     const main = c.patterns.find((p) => p.id === c.main);
     swingHint.hidden = !(c.swing > 50 && main && !main.events.some((e) => isSwungTick(e.on)));
     renderChallenge();
+    renderToday();
     const percPad = pads.querySelector('[data-pad="perc"] .pad-label');
     if (percPad) percPad.textContent = `Percussion (${SOUNDS[getTrack(c, 'perc').sound].label})`;
     nameLine.textContent = adoptedId ? `Your beat: ${renderName(c.name)}, in your library.` : 'Starter groove — change anything. Your first edit adds it to your library.';
@@ -370,6 +372,31 @@ export function machineView(main) {
   }
   track(onChange(() => renderSave()));
 
+  // ---- Today's Beat: one prompt a day from the local date; no streaks, missing a day costs nothing
+  let todayLast = null; // as with challenges, the beat on arrival never counts
+  const todayBox = h('section', { class: 'challenge today', 'aria-labelledby': 'today-h', 'data-today': '' });
+  function renderToday() {
+    const key = dayKey();
+    const p = promptFor(key);
+    const ok = p.check(current());
+    if (todayLast === null || todayLast.key !== key) todayLast = { key, ok };
+    if (ok && !todayLast.ok && !madeToday(app.ws, key)) {
+      update((ws) => withTodayMade(ws, key));
+      announce(`Today’s Beat made: ${p.title}!`);
+      toast(`★ Today’s Beat: ${p.title}`);
+      if (stageEl && stageEl.celebrate) stageEl.celebrate();
+    }
+    todayLast.ok = ok;
+    const made = madeToday(app.ws, key);
+    const { total } = todayExt(app.ws);
+    todayBox.replaceChildren(
+      h('h2', { id: 'today-h' }, `Today’s Beat: ${p.title}`),
+      h('p', { 'data-today-id': p.id }, p.text),
+      h('p', { class: ['ch-status', ok ? 'ok' : ''], 'data-today-made': made ? 'yes' : 'no' },
+        ok ? '★ You made Today’s Beat! Play it loud.' : made ? '★ Made today. Your beat has changed since; that’s fine.' : '☆ Not yet. Edit your beat to make it.'),
+      h('p', { class: 'small muted', 'data-today-total': '' },
+        `${total ? `Days you’ve made Today’s Beat: ${total}. ` : ''}A new prompt comes each day. Skipping a day costs nothing.`));
+  }
   // ---- DJ Penny's challenge levels (optional; met challenges are remembered) --------
   const metSet = () => new Set(cleanMet(machineExt(app.ws).met));
   const firstOpenLevel = () => { let i = 0; while (i + 1 < LEVELS.length && levelUnlocked(i + 1, [...metSet()])) i++; return i; };
@@ -468,6 +495,7 @@ export function machineView(main) {
     stageEl,
     crowdBox,
     unit,
+    todayBox,
     challengeBox,
     skinBox,
     links(() => adoptedId)));

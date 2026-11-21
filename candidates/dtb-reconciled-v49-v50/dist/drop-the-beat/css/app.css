@@ -367,6 +367,8 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
 .challenge h2 { font-size: 1.1rem; margin: .2rem 0; }
 .challenge .ch-status { font-weight: 700; color: var(--muted); }
 .challenge .ch-status.ok { color: var(--clap); }
+.challenge.today { border-left-color: var(--hatO); }
+.challenge.today .ch-status.ok { color: var(--hatO); }
 .lesson-icon { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--panel-2); color: var(--lane, var(--accent)); border: 2px solid var(--lane, var(--line)); }
 .stop-card .lesson-icon { width: 50px; height: 50px; color: var(--accent-2); border-color: var(--accent-2); }
 .stop-head { display: flex; gap: .7rem; align-items: center; }
