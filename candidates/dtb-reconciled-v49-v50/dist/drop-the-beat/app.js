@@ -5114,6 +5114,38 @@
   var dubDone = (ws) => !!(ws && ws.ext && ws.ext.dub && typeof ws.ext.dub === "object" && ws.ext.dub.done === true);
   var withDubDone = (ws) => ({ ...ws, ext: { ...ws.ext || {}, dub: { done: true } } });
 
+  // js/core/cards.js
+  init_workspace();
+  var stopDone = (ws, id) => Object.values(stopStatus(ws, id).phases).every(Boolean);
+  var lessonCard = (ref) => stepDef(ref).blocks.find((b) => b.type === "card");
+  var demoPlan = (() => {
+    const p = fullPlan();
+    p.skank[1] = false;
+    p.melody[1] = false;
+    p.melody[2] = false;
+    p.echo[3] = true;
+    return p;
+  })();
+  var DUB_CARD = Object.freeze({
+    id: "card",
+    type: "card",
+    title: "Sound Card: dub",
+    claims: ["K2", "K3"],
+    text: "Dub is a remix made at the mixing desk: parts drop out and come back, and echoes fill the space they leave. King Tubby was one of the best-known dubbers, among many in 1970s Kingston. This demo is the game\u2019s own riddim, dubbed by the game, not a recording.",
+    demo: dubCreation(demoPlan, "card/dub"),
+    scope: "arrangement",
+    loops: 1,
+    label: "Play the dub demo"
+  });
+  var CARDS = Object.freeze([
+    { id: "break", place: "The Bronx", how: "Finish the Bronx stop (inside Block Party).", block: lessonCard("block/start"), earned: (ws) => stopDone(ws, "bronx") },
+    { id: "clave", place: "Havana", how: "Finish the Havana stop (inside Rhythm Junction).", block: lessonCard("junction/sync"), earned: (ws) => stopDone(ws, "havana") },
+    { id: "house", place: "Chicago", how: "Finish the Chicago house stop.", block: lessonCard("stop/chicago"), earned: (ws) => stopDone(ws, "chicago") },
+    { id: "machines", place: "Studio Time", how: "Finish the Drum machines step in Studio Time.", block: lessonCard("studio/tr808"), earned: (ws) => isStepDone(ws, "studio/tr808") },
+    { id: "dub", place: "Kingston", how: "Finish the Kingston dub bonus stop.", block: DUB_CARD, earned: dubDone }
+  ]);
+  var ownedCards = (ws) => CARDS.filter((c) => c.earned(ws)).map((c) => c.id);
+
   // js/ui/views/home.js
   var LESSON_INFO = {
     block: { mentor: "penny", blurb: "Pulse, subdivisions, backbeat, A/B arrangement, the extended break and two decks. (Bronx, 1973 stop.)" },
@@ -5173,7 +5205,8 @@
           { class: "row" },
           firstOpen ? h("a", { class: "btn primary big", href: `#/lesson/${furthestStep(ws, firstOpen.id)}`, "data-action": "continue-campaign" }, totalDone(ws) ? `Continue: ${firstOpen.title}` : "Start Block Party") : null,
           h("a", { class: "btn big", href: "#/create" }, "Free Create"),
-          h("a", { class: "btn", href: "#/library" }, "My library")
+          h("a", { class: "btn", href: "#/library" }, "My library"),
+          h("a", { class: "btn", href: "#/cards", "data-link": "cards" }, `Sound Cards (${ownedCards(ws).length} of ${CARDS.length})`)
         ),
         h("figure", { class: "town-map-wrap", "aria-label": "Map of College Town: the six lessons along one road. The lesson list below has the same links." }, townMap(ws, firstOpen ? firstOpen.id : null)),
         complete ? h("p", { class: "note ok" }, "\u2605 Campaign complete! Everything is replayable, and Free Create is all yours.") : null,
@@ -10373,6 +10406,33 @@
     if (dubDone(app.ws)) status.textContent = "\u2605 Kingston stop complete.";
   }
 
+  // js/ui/views/cards.js
+  init_app();
+  function cardsView(main) {
+    const owned = new Set(ownedCards(app.ws));
+    const ctx = { work: { b: {} }, changed: () => {
+    } };
+    main.append(h(
+      "article",
+      { class: "cards" },
+      h("h1", { tabindex: "-1" }, "Sound Cards"),
+      h("p", { class: "lede" }, "Finish a stop to collect its card. Each card has a short, sourced story and a demo played by the game\u2019s own synthesizer."),
+      h("p", { class: "progress-line", "data-cards-owned": String(owned.size) }, `${owned.size} of ${CARDS.length} collected.`),
+      h("ul", { class: "card-grid" }, CARDS.map((c) => h(
+        "li",
+        { "data-card": c.id, "data-owned": owned.has(c.id) ? "yes" : "no" },
+        owned.has(c.id) ? renderBlock({ ...c.block, id: `card-${c.id}` }, ctx) : h(
+          "div",
+          { class: "block card locked" },
+          h("p", { class: "card-kicker" }, `Sound Card \xB7 ${c.place}`),
+          h("h3", null, `\u{1F512} ${c.block.title.replace(/^Sound Card: /, "")}`),
+          h("p", { class: "small muted" }, c.how)
+        )
+      ))),
+      h("nav", { class: "machine-links", "aria-label": "More" }, h("a", { class: "btn", href: "#/map" }, "Back to Learn"))
+    ));
+  }
+
   // js/ui/views/info.js
   init_app();
   init_engine();
@@ -10545,6 +10605,10 @@
         "On the Learn page, under the stops. Hear an original one-drop riddim, then dub it at the mixing desk: switch drums, bass, the offbeat skank and the melody in and out bar by bar, and throw an echo on the snare. Strip a bar to drums and bass, drop a part and bring it back, and throw an echo, then play your dub to the end. It never changes your lessons or saved beats."
       ),
       sec(
+        "Sound Cards",
+        "Finish a stop to collect its Sound Card: the break (Bronx), clave (Havana), four on the floor (Chicago), drum-machine sounds (Studio Time) and dub (the Kingston bonus stop). Open them from Learn with the Sound Cards button. Each card has a short sourced story and a demo made by the game\u2019s own synthesizer. Your collection is worked out from your progress, so it comes back with a Save Code."
+      ),
+      sec(
         "Machine skins",
         "Under the challenges you can change how the drum machine looks. Classic is yours from the start; six more skins are earned by playing (finishing Block Party, meeting challenges, an encore from the crowd, Groove Match stars). Locked skins say how to earn them."
       ),
@@ -10627,6 +10691,7 @@
         return finish2(main, () => stopOverview(b, main));
       }
       if (a === "dub") return finish2(main, () => dubView(main));
+      if (a === "cards") return finish2(main, () => cardsView(main));
       if (a === "match") {
         if (b && !roundById(b)) return redirect("#/match", "That Groove Match round does not exist.");
         if (b && !roundOpen(b, cleanBest(app.ws.ext && app.ws.ext.match && app.ws.ext.match.best))) return redirect("#/match", "That round opens after you earn a star in the round before it.");
