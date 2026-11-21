@@ -6,6 +6,7 @@ import { lessonProgress, lessonLock, furthestStep, stopStatus, campaignComplete,
 import { MENTORS } from '../../content/lessons.js';
 import { icon, portrait } from '../art.js';
 import { townMap } from '../townmap.js';
+import { dubDone } from '../../core/dub.js';
 
 const LESSON_INFO = {
   block: { mentor: 'penny', blurb: 'Pulse, subdivisions, backbeat, A/B arrangement, the extended break and two decks. (Bronx, 1973 stop.)' },
@@ -62,5 +63,10 @@ export function homeView(main) {
       h('ul', { class: 'stop-cards' },
         stopCard('bronx', 'Bronx, 1973', '#/stop/bronx', 'Loops, bars, BPM and extending the break — inside Block Party.'),
         stopCard('havana', 'Havana: clave', '#/stop/havana', 'Son and rumba clave, 3-2 and 2-3 — inside Rhythm Junction.'),
-        stopCard('chicago', 'Chicago house', '#/stop/chicago', 'Four on the floor, offbeat hats and your own variation.'))));
+        stopCard('chicago', 'Chicago house', '#/stop/chicago', 'Four on the floor, offbeat hats and your own variation.'))),
+    h('section', { 'aria-labelledby': 'bonus-h' },
+      h('h2', { id: 'bonus-h' }, 'Bonus stop'),
+      h('ul', { class: 'stop-cards' }, h('li', { class: ['stop-card', dubDone(ws) ? 'done' : ''], 'data-bonus-stop': 'dub' },
+        h('h3', null, h('a', { href: '#/dub' }, 'Kingston, 1970s: dub'), dubDone(ws) ? ' ★' : ''),
+        h('p', { class: 'small' }, 'Arrange by taking things away: drop parts in and out and throw echoes. Open any time.')))));
 }

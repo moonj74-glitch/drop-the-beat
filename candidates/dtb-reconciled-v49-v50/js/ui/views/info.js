@@ -72,7 +72,7 @@ export function aboutView(main) {
     h('h2', null, 'Art and sound'),
     h('p', null, 'All sounds are synthesized live by the game’s own code — there are no samples or recordings. All pictures are drawn with code and simple shapes made for this game. Mentors are fictional characters. See LICENSES.md in the project.'),
     h('h2', null, 'Historical claims and sources'),
-    h('p', { class: 'note' }, 'Development status: the claims below were checked against search summaries of the listed sources while building. Direct page review was not possible in the build environment and is required before any public release.'),
+    h('p', { class: 'note' }, 'Development status: most claims below were checked against search summaries of the listed sources while building, and need direct page review before any public release. The Kingston claims (K1 to K3) were checked by reading the source pages.'),
     h('ol', { class: 'claims' }, rows)));
 }
 
@@ -98,6 +98,8 @@ export function helpView(main) {
       'In the Studio menu, Missions: a made-up artist brings a rough mix with a note, such as the hats are too loud or the kick and bass are fighting. Fix it with the level, pan, mute and kick length controls, then press Check the mix. Only things that can be measured are scored, and each line shows the numbers. Muting a part is never the fix. Missions use their own short loop and never change your songs.'),
     sec('Golden Ears (Studio)',
       'Ear training in five quick questions: which clip is louder, where the hats are panned, and which part got louder. Answers open once you have heard the clips to the end. Do well and the next run gets harder; miss a lot and it gets easier. Only your best score and level are kept. Keep the volume comfortable.'),
+    sec('Kingston dub (bonus stop)',
+      'On the Learn page, under the stops. Hear an original one-drop riddim, then dub it at the mixing desk: switch drums, bass, the offbeat skank and the melody in and out bar by bar, and throw an echo on the snare. Strip a bar to drums and bass, drop a part and bring it back, and throw an echo, then play your dub to the end. It never changes your lessons or saved beats.'),
     sec('Machine skins',
       'Under the challenges you can change how the drum machine looks. Classic is yours from the start; six more skins are earned by playing (finishing Block Party, meeting challenges, an encore from the crowd, Groove Match stars). Locked skins say how to earn them.'),
     sec('Groove Match',

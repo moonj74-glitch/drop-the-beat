@@ -25,6 +25,11 @@ On 2026-10-25, every claim was checked against search results that summarized or
 | W1 | fact | Waltz in 3/4 from the Ländler, 19th-century Vienna | Britannica (Waltz; Ländler) |
 | W2 | fact | "The Blue Danube" (1867) | Britannica |
 | W3 | fact | Close hold shocked some people | Britannica (Waltz; Viennese waltz) |
+| K1 | fact | Reggae grew up mainly in Western Kingston among marginalized communities; social commentary, catharsis, praise; UNESCO inscription 2018. Page says nothing about dub. | UNESCO ICH |
+| K2 | fact | 1970s dub versions: instruments and vocals phased in and out, repeats and echoes added; developed by several producers; many releases had a dub version | Charters, *A Language of Song* (2009), pp. 222–223; CU Boulder CAAAS ep. 45 |
+| K3 | fact | Dub as collective practice, studio as instrument; King Tubby, Lee "Scratch" Perry, Errol Thompson among many | CU Boulder CAAAS ep. 45; Charters |
+
+K1–K3 were checked on 2026-11-21 by reading the pages themselves (status `page-verified`). Charters' pages were read from the Library of Congress e-book PDF. No single inventor or exact first date is claimed; the CU page notes that discography dates conflict.
 
 URLs are in `js/content/sources.js`.
 

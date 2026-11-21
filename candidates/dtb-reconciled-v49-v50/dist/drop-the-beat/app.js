@@ -5060,6 +5060,60 @@
     return svg("0 0 820 280", [...sky, road, dash, ...spots], { class: "town-map", "data-town-map": "", preserveAspectRatio: "xMidYMid meet" });
   }
 
+  // js/core/dub.js
+  init_build();
+  init_constants();
+  var BARS = 4;
+  var DUB_TEMPO = 80;
+  var PARTS = Object.freeze([
+    { id: "drums", label: "Drums" },
+    { id: "bass", label: "Bass" },
+    { id: "skank", label: "Skank (offbeat chords)" },
+    { id: "melody", label: "Melody" }
+  ]);
+  var ECHO = { id: "echo", label: "Echo throw" };
+  var DRUMS2 = { kick: [9], snare: [9], hatC: [1, 3, 5, 7, 9, 11, 13, 15] };
+  var BASS = [[1, 45, 2], [4, 45, 1], [7, 48, 2], [11, 52, 1], [13, 50, 2]];
+  var SKANK = [3, 7, 11, 15].map((s2) => [s2, "Am"]);
+  var MELODY = [[1, 69, 2], [3, 72, 1], [4, 71, 1], [5, 69, 2], [7, 67, 2]];
+  var THROW = { steps: [9, 12, 15], vel: { 9: 110, 12: 70, 15: 42 } };
+  var fullPlan = () => Object.fromEntries([...PARTS.map((p) => [p.id, Array(BARS).fill(true)]), [ECHO.id, Array(BARS).fill(false)]]);
+  function cleanPlan(raw) {
+    const full = fullPlan();
+    if (!raw || typeof raw !== "object") return full;
+    for (const k of Object.keys(full)) if (Array.isArray(raw[k]) && raw[k].length === BARS) full[k] = raw[k].map(Boolean);
+    return full;
+  }
+  function barSpec(plan, b) {
+    const lanes = {};
+    const vel = {};
+    if (plan.drums[b]) Object.assign(lanes, { kick: DRUMS2.kick, hatC: DRUMS2.hatC, snare: DRUMS2.snare });
+    if (plan.echo[b]) {
+      lanes.snare = THROW.steps;
+      vel.snare = THROW.vel;
+    }
+    return { lanes, vel, bass: plan.bass[b] ? BASS : [], stabs: plan.skank[b] ? SKANK : [], melody: plan.melody[b] ? MELODY : [], melodyGrid: EIGHTH };
+  }
+  function dubCreation(rawPlan, seed = "dub") {
+    const plan = cleanPlan(rawPlan);
+    const patterns = {};
+    for (let b = 0; b < BARS; b++) patterns[`B${b + 1}`] = barSpec(plan, b);
+    return buildCreation({ tempo: DUB_TEMPO, patterns, main: "B1", sections: Object.keys(patterns).map((k) => [k, 1, "verse"]) }, { seed });
+  }
+  var anyBar = (f) => Array.from({ length: BARS }, (_, b) => b).some(f);
+  var dropsAndReturns = (row) => anyBar((i) => row[i] && anyBar((j) => j > i && !row[j] && anyBar((k) => k > j && row[k])));
+  function dubGoals(rawPlan) {
+    const p = cleanPlan(rawPlan);
+    return [
+      { id: "drumbass", text: "Strip one bar down to just drums and bass.", ok: anyBar((b) => p.drums[b] && p.bass[b] && !p.skank[b] && !p.melody[b]) },
+      { id: "return", text: "Drop a part out, then bring it back in a later bar.", ok: PARTS.some((part) => dropsAndReturns(p[part.id])) },
+      { id: "echo", text: "Throw an echo on the snare in at least one bar.", ok: p.echo.some(Boolean) }
+    ];
+  }
+  var dubReady = (plan) => dubGoals(plan).every((g) => g.ok);
+  var dubDone = (ws) => !!(ws && ws.ext && ws.ext.dub && typeof ws.ext.dub === "object" && ws.ext.dub.done === true);
+  var withDubDone = (ws) => ({ ...ws, ext: { ...ws.ext || {}, dub: { done: true } } });
+
   // js/ui/views/home.js
   var LESSON_INFO = {
     block: { mentor: "penny", blurb: "Pulse, subdivisions, backbeat, A/B arrangement, the extended break and two decks. (Bronx, 1973 stop.)" },
@@ -5142,6 +5196,17 @@
           stopCard("havana", "Havana: clave", "#/stop/havana", "Son and rumba clave, 3-2 and 2-3 \u2014 inside Rhythm Junction."),
           stopCard("chicago", "Chicago house", "#/stop/chicago", "Four on the floor, offbeat hats and your own variation.")
         )
+      ),
+      h(
+        "section",
+        { "aria-labelledby": "bonus-h" },
+        h("h2", { id: "bonus-h" }, "Bonus stop"),
+        h("ul", { class: "stop-cards" }, h(
+          "li",
+          { class: ["stop-card", dubDone(ws) ? "done" : ""], "data-bonus-stop": "dub" },
+          h("h3", null, h("a", { href: "#/dub" }, "Kingston, 1970s: dub"), dubDone(ws) ? " \u2605" : ""),
+          h("p", { class: "small" }, "Arrange by taking things away: drop parts in and out and throw echoes. Open any time.")
+        ))
       )
     );
   }
@@ -8675,6 +8740,27 @@
         { title: "Waltz", publisher: "Encyclopaedia Britannica", url: "https://www.britannica.com/art/waltz" },
         { title: "Viennese waltz", publisher: "Encyclopaedia Britannica", url: "https://www.britannica.com/art/Viennese-waltz" }
       ]
+    },
+    K1: {
+      kind: "fact",
+      text: "Reggae grew up mainly in Western Kingston, Jamaica, in neighborhoods that were home to people pushed to the margins. It became a way to comment on society, to let feelings out and to praise God. In 2018 UNESCO added the reggae music of Jamaica to its list of the world\u2019s living heritage.",
+      status: "page-verified",
+      note: "UNESCO\u2019s page is about reggae as a whole; it does not discuss dub.",
+      sources: [{ title: "Reggae music of Jamaica (inscribed 2018, Representative List)", publisher: "UNESCO Intangible Cultural Heritage", url: "https://ich.unesco.org/en/RL/reggae-music-of-jamaica-01398" }]
+    },
+    K2: {
+      kind: "fact",
+      text: "In the 1970s, several adventurous Kingston producers made dub versions of their records. Instruments, and even the lead vocal, dropped in and out of the mix, and repeats and echoes were added to the words and the rhythm. Many new records came with a dub version.",
+      status: "page-verified",
+      note: "From a writer who heard Kingston musicians in those years. No single inventor or exact first date is claimed.",
+      sources: [{ title: "A Language of Song: Journeys in the Musical World of the African Diaspora (2009), \u201CReggae Is a New Bag\u201D, pp. 222\u2013223", publisher: "Samuel Charters, Duke University Press (Library of Congress e-book)", url: "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/93/41/2020719341/2020719341.pdf" }, { title: "Episode 45. Dub: The Golden Age of Dub Reggae, 1973\u20131983", publisher: "Center for African & African American Studies, University of Colorado Boulder", url: "https://www.colorado.edu/center/caaas/podcast/episodes/episode-45-dub-golden-age-dub-reggae-1973-1983" }]
+    },
+    K3: {
+      kind: "fact",
+      text: "Dub was teamwork: producers ran the session, musicians built the riddim, and engineers took the recording apart and put it back together, using the studio itself as an instrument. King Tubby, Lee \u201CScratch\u201D Perry and Errol Thompson were among the many who did it.",
+      status: "page-verified",
+      note: "Many people shaped dub at once; release dates in old discographies often disagree.",
+      sources: [{ title: "Episode 45. Dub: The Golden Age of Dub Reggae, 1973\u20131983", publisher: "Center for African & African American Studies, University of Colorado Boulder", url: "https://www.colorado.edu/center/caaas/podcast/episodes/episode-45-dub-golden-age-dub-reggae-1973-1983" }, { title: "A Language of Song: Journeys in the Musical World of the African Diaspora (2009), \u201CReggae Is a New Bag\u201D, pp. 222\u2013223", publisher: "Samuel Charters, Duke University Press (Library of Congress e-book)", url: "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/93/41/2020719341/2020719341.pdf" }]
     }
   });
 
@@ -10177,6 +10263,116 @@
     renderNext();
   }
 
+  // js/ui/views/dub.js
+  init_app();
+  var riddim = dubCreation(fullPlan(), "dub/riddim");
+  function claim(id) {
+    const c = CLAIMS[id];
+    return h(
+      "div",
+      { class: ["block", "text", `kind-${c.kind}`], "data-claim": id },
+      h("span", { class: "badge" }, "Documented"),
+      h("p", { class: "readable" }, c.text),
+      c.note ? h("p", { class: "small muted readable" }, c.note) : null,
+      claimSources([id])
+    );
+  }
+  function dubView(main) {
+    let plan = fullPlan();
+    const rows = [...PARTS, ECHO];
+    const board = h("table", { class: "dub-board", "data-dub-board": "" });
+    const goals = h("ul", { class: "mix-results", "aria-live": "polite", "data-dub-goals": "" });
+    const status = h("p", { class: "stars", "aria-live": "polite", "data-dub-status": dubDone(app.ws) ? "done" : "open" });
+    function toggle(row, b) {
+      plan = { ...plan, [row]: plan[row].map((v, i) => i === b ? !v : v) };
+      render();
+      const el = board.querySelector(`[data-cell="${row}-${b}"]`);
+      if (el) el.focus();
+    }
+    function render() {
+      fill(
+        board,
+        h("caption", { class: "small muted" }, "Each column is one bar. Lit = playing."),
+        h("thead", null, h("tr", null, h("th", { scope: "col" }, "Part"), ...Array.from({ length: BARS }, (_, b) => h("th", { scope: "col" }, `Bar ${b + 1}`)))),
+        h("tbody", null, rows.map((r) => h(
+          "tr",
+          null,
+          h("th", { scope: "row" }, r.label),
+          ...plan[r.id].map((on, b) => h("td", null, h("button", {
+            type: "button",
+            class: ["chip", on ? "active" : ""],
+            "aria-pressed": on ? "true" : "false",
+            "aria-label": `${r.label}, bar ${b + 1}`,
+            "data-cell": `${r.id}-${b}`,
+            on: { click: () => toggle(r.id, b) }
+          }, on ? r.id === "echo" ? "Echo" : "In" : r.id === "echo" ? "\u2014" : "Out")))
+        )))
+      );
+      fill(goals, ...dubGoals(plan).map((g) => h("li", { class: g.ok ? "ok" : "warn", "data-goal": g.id, "data-ok": g.ok ? "yes" : "no" }, `${g.ok ? "\u2713" : "\u25CB"} ${g.text}`)));
+      if (!dubDone(app.ws)) status.textContent = dubReady(plan) ? "All three done. Play your dub to the end to finish the stop." : "Meet the three goals, then play your dub to the end.";
+    }
+    let played = null;
+    const playMine = exampleButton({
+      label: "Play my dub",
+      scope: "arrangement",
+      loops: 1,
+      key: "dub-mine",
+      getCreation: () => {
+        played = plan;
+        return dubCreation(plan, "dub/mine");
+      },
+      onHeard: () => {
+        if (!played || !dubReady(played) || dubDone(app.ws)) return;
+        update(withDubDone);
+        status.dataset.dubStatus = "done";
+        status.textContent = "\u2605 Kingston stop complete! You dubbed a riddim: taking parts away and adding echo.";
+        toast("\u2605 Kingston dub stop complete");
+        announce(status.textContent);
+      }
+    });
+    const wrap = h("article", { class: "dub-stop" });
+    wrap.addEventListener("audiofail", () => {
+      if (!wrap.querySelector("[data-nosound]")) status.before(h("div", { "data-nosound": "" }, audioProblemNote(null), h("p", { class: "small" }, "This stop needs sound, so it finishes once your dub plays.")));
+    });
+    wrap.append(
+      h(
+        "header",
+        null,
+        h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: "#/map" }, "Learn"), " \u203A Kingston dub"),
+        h("h1", { tabindex: "-1" }, "Kingston, 1970s: dub"),
+        h("p", { class: "lede" }, "Bonus stop. The idea: arrange by taking things away, then fill the space with echo."),
+        dubDone(app.ws) ? h("p", { class: "note ok" }, "\u2605 You finished this stop. Dub it again any time.") : null
+      ),
+      stage(),
+      h("section", { "aria-labelledby": "dub-story-h" }, h("h2", { id: "dub-story-h" }, "What happened in Kingston"), claim("K1"), claim("K2"), claim("K3")),
+      h(
+        "section",
+        { "aria-labelledby": "dub-hear-h" },
+        h("h2", { id: "dub-hear-h" }, "1. Hear the riddim"),
+        h("p", null, `A riddim is the backing track a song is built on. This one is original: a one-drop beat (kick and snare together on beat 3) at ${riddim.tempo} BPM, with bass, offbeat chords called the skank, and a melody.`),
+        exampleButton({ label: "Hear the full riddim", getCreation: () => riddim, scope: "arrangement", loops: 1, key: "dub-riddim" })
+      ),
+      h(
+        "section",
+        { "aria-labelledby": "dub-mix-h" },
+        h("h2", { id: "dub-mix-h" }, "2. Dub it"),
+        h("p", null, "You are at the mixing desk. Switch parts in and out for each bar, and throw an echo on the snare."),
+        board,
+        goals,
+        h("div", { class: "toolbar" }, playMine, button("Back to the full riddim", () => {
+          plan = fullPlan();
+          render();
+        }, { class: "btn", "data-action": "dub-reset" })),
+        status
+      ),
+      h("p", { class: "small muted" }, "This bonus stop never changes your lessons, stops or saved beats."),
+      h("nav", { class: "machine-links", "aria-label": "More" }, h("a", { class: "btn", href: "#/map" }, "Back to Learn"), h("a", { class: "btn", href: "#/create" }, "Free Create"))
+    );
+    main.append(wrap);
+    render();
+    if (dubDone(app.ws)) status.textContent = "\u2605 Kingston stop complete.";
+  }
+
   // js/ui/views/info.js
   init_app();
   init_engine();
@@ -10305,7 +10501,7 @@
       h("h2", null, "Art and sound"),
       h("p", null, "All sounds are synthesized live by the game\u2019s own code \u2014 there are no samples or recordings. All pictures are drawn with code and simple shapes made for this game. Mentors are fictional characters. See LICENSES.md in the project."),
       h("h2", null, "Historical claims and sources"),
-      h("p", { class: "note" }, "Development status: the claims below were checked against search summaries of the listed sources while building. Direct page review was not possible in the build environment and is required before any public release."),
+      h("p", { class: "note" }, "Development status: most claims below were checked against search summaries of the listed sources while building, and need direct page review before any public release. The Kingston claims (K1 to K3) were checked by reading the source pages."),
       h("ol", { class: "claims" }, rows)
     ));
   }
@@ -10343,6 +10539,10 @@
       sec(
         "Golden Ears (Studio)",
         "Ear training in five quick questions: which clip is louder, where the hats are panned, and which part got louder. Answers open once you have heard the clips to the end. Do well and the next run gets harder; miss a lot and it gets easier. Only your best score and level are kept. Keep the volume comfortable."
+      ),
+      sec(
+        "Kingston dub (bonus stop)",
+        "On the Learn page, under the stops. Hear an original one-drop riddim, then dub it at the mixing desk: switch drums, bass, the offbeat skank and the melody in and out bar by bar, and throw an echo on the snare. Strip a bar to drums and bass, drop a part and bring it back, and throw an echo, then play your dub to the end. It never changes your lessons or saved beats."
       ),
       sec(
         "Machine skins",
@@ -10426,6 +10626,7 @@
         }
         return finish2(main, () => stopOverview(b, main));
       }
+      if (a === "dub") return finish2(main, () => dubView(main));
       if (a === "match") {
         if (b && !roundById(b)) return redirect("#/match", "That Groove Match round does not exist.");
         if (b && !roundOpen(b, cleanBest(app.ws.ext && app.ws.ext.match && app.ws.ext.match.best))) return redirect("#/match", "That round opens after you earn a star in the round before it.");

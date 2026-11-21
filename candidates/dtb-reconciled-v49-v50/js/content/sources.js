@@ -162,4 +162,25 @@ export const CLAIMS = Object.freeze({
       { title: 'Viennese waltz', publisher: 'Encyclopaedia Britannica', url: 'https://www.britannica.com/art/Viennese-waltz' },
     ],
   },
+  K1: {
+    kind: 'fact',
+    text: 'Reggae grew up mainly in Western Kingston, Jamaica, in neighborhoods that were home to people pushed to the margins. It became a way to comment on society, to let feelings out and to praise God. In 2018 UNESCO added the reggae music of Jamaica to its list of the world’s living heritage.',
+    status: 'page-verified',
+    note: 'UNESCO’s page is about reggae as a whole; it does not discuss dub.',
+    sources: [{ title: 'Reggae music of Jamaica (inscribed 2018, Representative List)', publisher: 'UNESCO Intangible Cultural Heritage', url: 'https://ich.unesco.org/en/RL/reggae-music-of-jamaica-01398' }],
+  },
+  K2: {
+    kind: 'fact',
+    text: 'In the 1970s, several adventurous Kingston producers made dub versions of their records. Instruments, and even the lead vocal, dropped in and out of the mix, and repeats and echoes were added to the words and the rhythm. Many new records came with a dub version.',
+    status: 'page-verified',
+    note: 'From a writer who heard Kingston musicians in those years. No single inventor or exact first date is claimed.',
+    sources: [{ title: 'A Language of Song: Journeys in the Musical World of the African Diaspora (2009), “Reggae Is a New Bag”, pp. 222–223', publisher: 'Samuel Charters, Duke University Press (Library of Congress e-book)', url: 'https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/93/41/2020719341/2020719341.pdf' }, { title: 'Episode 45. Dub: The Golden Age of Dub Reggae, 1973–1983', publisher: 'Center for African & African American Studies, University of Colorado Boulder', url: 'https://www.colorado.edu/center/caaas/podcast/episodes/episode-45-dub-golden-age-dub-reggae-1973-1983' }],
+  },
+  K3: {
+    kind: 'fact',
+    text: 'Dub was teamwork: producers ran the session, musicians built the riddim, and engineers took the recording apart and put it back together, using the studio itself as an instrument. King Tubby, Lee “Scratch” Perry and Errol Thompson were among the many who did it.',
+    status: 'page-verified',
+    note: 'Many people shaped dub at once; release dates in old discographies often disagree.',
+    sources: [{ title: 'Episode 45. Dub: The Golden Age of Dub Reggae, 1973–1983', publisher: 'Center for African & African American Studies, University of Colorado Boulder', url: 'https://www.colorado.edu/center/caaas/podcast/episodes/episode-45-dub-golden-age-dub-reggae-1973-1983' }, { title: 'A Language of Song: Journeys in the Musical World of the African Diaspora (2009), “Reggae Is a New Bag”, pp. 222–223', publisher: 'Samuel Charters, Duke University Press (Library of Congress e-book)', url: 'https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/93/41/2020719341/2020719341.pdf' }],
+  },
 });

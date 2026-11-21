@@ -620,3 +620,7 @@ a:hover > .tm-spot.open { filter: brightness(1.15); }
 .hw-unit[data-skin="tape"] { --kick: #e8896b; --snare: #f2cc8f; --clap: #9fd0b4; --hatC: #f4f1de; --hatO: #a9d4ae; --perc: #e9c46a; --bass: #d79bb0; }
 .hw-unit[data-skin="chrome"], [data-swatch="chrome"] { background: linear-gradient(160deg, #6b6f7a 0%, #464a54 55%, #2e3138 100%); }
 .hw-unit[data-skin="chrome"] { --kick: #ff6b6b; --snare: #ffffff; --clap: #ffd740; --hatC: #64ffda; --hatO: #40c4ff; --perc: #b2ff59; --bass: #ea80fc; }
+.dub-board { border-collapse: collapse; margin: .6rem 0; max-width: 100%; }
+.dub-board th, .dub-board td { padding: .25rem .35rem; text-align: left; }
+.dub-board td .chip { min-width: 3.4rem; }
+@media (max-width: 520px) { .dub-board th[scope="row"] { font-size: .8rem; } .dub-board td .chip { min-width: 2.6rem; padding-inline: .3rem; } }
