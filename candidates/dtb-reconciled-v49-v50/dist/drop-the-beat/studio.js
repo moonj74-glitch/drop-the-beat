@@ -3545,9 +3545,9 @@
         {
           id: "swing",
           title: "Find the swing",
-          ask: "Set swing to 60% or more.",
+          ask: "Set swing to 60% or more, with some notes on the in-between sixteenths for it to move.",
           knobs: "Swing delays every second sixteenth a little. Same notes, looser feel.",
-          check: (c) => c.swing >= 60
+          check: (c) => c.swing >= 60 && used(c).some((p) => p.events.some((e) => isSwungTick(e.on)))
         },
         {
           id: "radio",
@@ -5245,6 +5245,7 @@
   init_constants();
   init_sounds();
   init_limits();
+  init_timeline();
   function createDoc({ get, set: set2, onError }) {
     const undo = [];
     let stamp = 0;
@@ -5473,6 +5474,9 @@
           })
         )
       );
+      if (c.swing > 50 && !c.patterns.some((p) => p.events.some((e) => isSwungTick(e.on)))) {
+        root.append(h("p", { class: "small muted swing-hint", "data-swing-hint": "" }, "Swing moves only the in-between sixteenths (steps 2, 4, 6\xA0\u2026). Put a note on one of them to hear the bounce."));
+      }
       if (key) {
         const el = root.querySelector(`[data-key="${CSS.escape(key)}"]`);
         if (el) el.focus({ preventScroll: true });
@@ -6217,6 +6221,7 @@
 
   // js/core/vibe.js
   init_constants();
+  init_timeline();
   var set = (c, track2) => {
     const p = getPattern(c, c.main);
     return p ? laneCells(p, track2, SIXTEENTH) : /* @__PURE__ */ new Set();
@@ -6247,6 +6252,7 @@
     const kickOn = new Set(p ? p.events.filter((e) => e.track === "kick").map((e) => e.on) : []);
     const back = /* @__PURE__ */ new Set([...snare, ...clap]);
     const hats = /* @__PURE__ */ new Set([...hatC, ...hatO]);
+    const swungHit = p ? p.events.some((e) => isSwungTick(e.on)) : false;
     const total = kick.size + snare.size + clap.size + hatC.size + hatO.size + perc.size;
     const f = {
       pulse: kick.size >= 2,
@@ -6256,7 +6262,7 @@
       offhats: hasAll(hatO, [3, 7, 11, 15]),
       synco: steps(kick).some((n) => (n - 1) % 4 !== 0) || steps(back).some((n) => n % 2 === 0),
       bassLock: bass.filter((e) => kickOn.has(e.on)).length >= 2,
-      swing: c.swing >= 58 && hats.size >= 4,
+      swing: c.swing >= 58 && hats.size >= 4 && swungHit,
       perc: perc.size >= 3
     };
     const weights = { pulse: 18, four: 10, backbeat: 18, drive: 10, offhats: 8, synco: 10, bassLock: 10, swing: 6, perc: 6 };
@@ -6293,7 +6299,7 @@
       bassLock: "Put bass notes on two of your kick steps.",
       four: "Try a kick on every beat: 1, 5, 9 and 13.",
       offhats: "Try open hats on 3, 7, 11 and 15.",
-      swing: "Turn swing up past 58% and listen to the hats bounce.",
+      swing: "Turn swing up past 58% and put hats on in-between steps (2, 4, 6\xA0\u2026). Swing only moves those, so that is where you hear the bounce.",
       perc: "Add three or more percussion hits."
     };
     return `Next idea: ${tips[miss]}`;
@@ -6333,7 +6339,10 @@
         if (!p.events.some((e) => e.track === "bass" && e.on === on)) out = toggleStep(out, pid, "bass", s2 - 1, SIXTEENTH, { midi: 36 });
       }
     }
-    if (id === "swing") out = setSwing(out, 62);
+    if (id === "swing") {
+      if (!getPattern(out, pid).events.some((e) => isSwungTick(e.on))) for (const s2 of [2, 4, 6, 8, 10, 12, 14, 16]) add("hatC", s2);
+      out = setSwing(out, 62);
+    }
     return out;
   }
 

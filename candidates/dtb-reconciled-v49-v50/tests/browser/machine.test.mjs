@@ -367,6 +367,11 @@ test('DJ Penny’s challenge levels: met only by editing, remembered after reloa
   for (const st of [3, 7, 11, 15]) await page.click(`.cell[data-track="hatO"][data-step="${st}"]`);
   await page.click('[data-challenge-id="swing"]');
   await page.locator('[data-action="machine-swing"]').fill('64');
+  // changed in DTBv64: swing alone does not meet "Swing it" while every hit is on an odd step
+  assert.equal(await box.locator('[data-challenge-met]').getAttribute('data-challenge-met'), 'no', 'nothing on an in-between step yet');
+  await page.click('[data-key="pick-hatC"]');
+  await page.click('.cell[data-track="hatC"][data-step="2"]');
+  assert.equal(await box.locator('[data-challenge-met]').getAttribute('data-challenge-met'), 'yes', 'a hat on step 2 gives swing something to move');
   await page.click('[data-challenge-id="warmuptempo"]');
   await page.locator('[data-action="machine-tempo"]').fill('88');
   await page.click('[data-challenge-id="lock"]');
@@ -635,6 +640,24 @@ test('Shuffle: hats on all 16 steps; at 66% exactly the eight even-step hats are
   assert.equal(new Set(r.at66.events.filter((e) => e.track === 'hatC').map((e) => e.sound)).size, 1);
   await page.click('[data-action="machine-undo"]');
   assert.notEqual(await page.inputValue('[data-action="machine-swing"]'), '66', 'Undo takes the Shuffle edit back');
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});
+
+test('swing says when it has nothing to move: hint on odd-only beats, gone once a hit is on an in-between step (DTBv64)', async () => {
+  const { ctx, page, w } = await fresh();
+  const hint = page.locator('[data-swing-hint]');
+  assert.equal(await hint.isVisible(), false, 'no hint at 50%');
+  await page.locator('[data-action="machine-swing"]').fill('62');
+  assert.equal(await page.inputValue('[data-action="machine-swing"]'), '62');
+  assert.equal(await hint.isVisible(), true, 'starter groove has hits only on odd steps');
+  assert.equal(await page.locator('.crowd-has li', { hasText: 'Swing' }).count(), 0, 'the crowd does not credit swing it cannot hear');
+  await page.locator('.cell[data-track="hatC"][data-step="2"]').click();
+  assert.equal(await hint.isVisible(), false, 'a hit on step 2 gives swing something to move');
+  await page.selectOption('[data-action="machine-groove"]', 'starter');
+  assert.equal(await hint.isVisible(), false, 'starter resets swing to 50%');
+  await page.selectOption('[data-action="machine-groove"]', 'shuffle');
+  assert.equal(await hint.isVisible(), false, 'Shuffle has hats on the even steps');
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });

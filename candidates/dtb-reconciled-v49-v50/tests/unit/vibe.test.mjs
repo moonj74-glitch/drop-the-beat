@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCreation } from '../../js/core/build.js';
-import { readGroove, describeChange, nextIdea } from '../../js/core/vibe.js';
+import { readGroove, describeChange, nextIdea, applyIdea } from '../../js/core/vibe.js';
 
 const beat = (lanes, extra = {}) => buildCreation({ lanes, ...extra }, { seed: 'vibe-test' });
 
@@ -35,8 +35,10 @@ test('every lane on every step is noise, not maximum energy', () => {
 });
 
 test('swing counts only with hats to swing, and next ideas follow what is missing', () => {
-  const swung = readGroove(beat({ kick: [1, 9], hatC: [1, 3, 5, 7] }, { swing: 62 }));
+  const swung = readGroove(beat({ kick: [1, 9], hatC: [1, 2, 3, 5, 7] }, { swing: 62 }));
   assert.ok(swung.features.swing);
+  // changed in DTBv64: swing moves only in-between steps, so odd-step hats alone give it nothing to swing
+  assert.ok(!readGroove(beat({ kick: [1, 9], hatC: [1, 3, 5, 7] }, { swing: 62 })).features.swing);
   assert.ok(!readGroove(beat({ kick: [1, 9] }, { swing: 62 })).features.swing);
   assert.match(nextIdea(readGroove(beat({}))), /kick on step 1/);
   assert.match(nextIdea(readGroove(beat({ kick: [1, 9] }))), /steps 5 and 13/);
@@ -75,4 +77,17 @@ test('"Show me" adds exactly the next idea, as missing hits only', async () => {
   assert.deepEqual(seen, ['pulse', 'backbeat', 'drive', 'synco', 'bassLock', 'four', 'offhats', 'swing', 'perc']);
   assert.equal(ideaId(readGroove(c)), null);
   assert.equal(applyIdea(c), c, 'nothing left to add');
+});
+
+test('Show me for swing adds in-between hats only when there are none, then sets 62%', () => {
+  const c = beat({ kick: [1, 9, 11], snare: [5, 13], hatC: [1, 3, 5, 7, 9, 11, 13, 15] });
+  const out = applyIdea(c, 'swing');
+  const hats = out.patterns[0].events.filter((e) => e.track === 'hatC').map((e) => e.on / 24 + 1).sort((a, b) => a - b);
+  assert.deepEqual(hats, Array.from({ length: 16 }, (_, i) => i + 1));
+  assert.equal(out.swing, 62);
+  assert.ok(readGroove(out).features.swing);
+  const already = beat({ kick: [1, 9], hatC: [1, 2, 3] });
+  const kept = applyIdea(already, 'swing');
+  assert.equal(kept.patterns[0].events.length, already.patterns[0].events.length, 'nothing added when a hit is already on an in-between step');
+  assert.equal(kept.swing, 62);
 });

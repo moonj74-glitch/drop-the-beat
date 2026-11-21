@@ -7,6 +7,7 @@ import { TRACK_SOUNDS, SOUNDS } from '../core/sounds.js';
 import { onPlayhead } from './player.js';
 import { track } from './scope.js';
 import { LIMITS } from '../core/limits.js';
+import { isSwungTick } from '../core/timeline.js';
 import { confirmDialog } from './dialogs.js';
 
 // ---- undoable document -------------------------------------------------------------
@@ -298,6 +299,10 @@ export function tempoSwing({ getCreation, apply, setTempo, setSwing }) {
       h('label', { class: 'slider' }, h('span', null, `Swing ${c.swing}%`),
         h('input', { type: 'range', min: '50', max: '75', step: '1', value: String(c.swing), key: 'swing',
           'aria-valuetext': `${c.swing} percent`, on: { change: (e) => apply((x) => setSwing(x, Number(e.target.value))) } })));
+    // Swing only moves notes on the in-between sixteenths; say so when it is up but has nothing to move.
+    if (c.swing > 50 && !c.patterns.some((p) => p.events.some((e) => isSwungTick(e.on)))) {
+      root.append(h('p', { class: 'small muted swing-hint', 'data-swing-hint': '' }, 'Swing moves only the in-between sixteenths (steps 2, 4, 6 …). Put a note on one of them to hear the bounce.'));
+    }
     if (key) {
       const el = root.querySelector(`[data-key="${CSS.escape(key)}"]`);
       if (el) el.focus({ preventScroll: true });

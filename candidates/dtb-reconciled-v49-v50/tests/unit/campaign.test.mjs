@@ -232,3 +232,15 @@ test('beat machine challenge levels: 24 challenges, each recognised by a matchin
   assert.deepEqual(cleanMet(['four', 'four', 'nope', 3, null]), ['four']);
   assert.deepEqual(cleanMet('junk'), []);
 });
+
+test('"Swing it" and the Studio\'s "Find the swing" need a note that swing can move (DTBv64)', async () => {
+  const { checkChallenge } = await import('../../js/core/challenges.js');
+  const { checkSession } = await import('../../js/studio/sessions.js');
+  const { buildCreation } = await import('../../js/core/build.js');
+  const odd = buildCreation({ swing: 62, lanes: { kick: [1, 9], hatC: [1, 3, 5, 7, 9, 11, 13, 15] } }, { seed: 'sw/odd' });
+  const even = buildCreation({ swing: 62, lanes: { kick: [1, 9], hatC: [1, 2, 3, 5] } }, { seed: 'sw/even' });
+  assert.equal(checkChallenge('swing', odd), false, 'swing on odd steps only moves nothing');
+  assert.equal(checkChallenge('swing', even), true);
+  assert.equal(checkSession('swing', odd), false);
+  assert.equal(checkSession('swing', even), true);
+});

@@ -592,3 +592,6 @@ a:hover > .tm-spot.open { filter: brightness(1.15); }
 .stage.fx-clap .st-dj { transform: rotate(-4deg); }
 .stage.fx-kick.fx-clap .st-dj { transform: translateY(2.5px) rotate(-4deg); }
 [data-motion="reduce"] .stage .st-dj { transform: none !important; transition: none; }
+
+/* Swing hint: shown when swing is up but no note sits on a step it can move */
+.swing-hint { flex-basis: 100%; margin: 0.25rem 0 0; }

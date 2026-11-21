@@ -8,7 +8,7 @@
 - Also on the beat machine:
   - a courtyard stage (original SVG art) whose speakers, lights, crowd, sign and floor react only to notes the engine actually schedules, at the moment they sound
   - ready-made grooves, loaded as one undoable edit: Starter, Boom bap, Four on the floor, Half-time, Clave, Funk, Trap (half-time), Dembow, Shuffle (closed hats on all 16 steps and swing 66%, so every even-step hat lands a little late), One drop, Techno, Disco, Afrobeat and an empty grid. Every groove sets its own tempo and swing (50% unless the groove says otherwise), so Shuffle's swing never leaks into the next groove. "🎲 Surprise me" loads a random groove, never the empty grid. They are named only by style; no history is claimed for them.
-  - a swing control
+  - a swing control. Swing moves only the in-between steps (2, 4, 6 …), so when swing is up but no hit sits on one of them, a short note under the slider says so. Free Create and the Studio's song desk show the same note.
   - Export WAV and Share link
   - DJ Penny's challenge levels: 24 optional challenges across Level 1 Warm-up, Level 2 Groove builder and Level 3 Producer
     - Each is checked live and counts only when an edit meets it.

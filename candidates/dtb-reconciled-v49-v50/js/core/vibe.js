@@ -5,6 +5,7 @@
 import { getPattern, toggleStep, setSwing as setSwingOp } from './model.js';
 import { laneCells } from './scoring.js';
 import { SIXTEENTH } from './constants.js';
+import { isSwungTick } from './timeline.js';
 
 const set = (c, track) => {
   const p = getPattern(c, c.main);
@@ -38,6 +39,8 @@ export function readGroove(c) {
   const kickOn = new Set(p ? p.events.filter((e) => e.track === 'kick').map((e) => e.on) : []);
   const back = new Set([...snare, ...clap]);
   const hats = new Set([...hatC, ...hatO]);
+  // Swing moves only notes on the in-between sixteenths (steps 2, 4, 6 …); with nothing there it changes nothing you can hear.
+  const swungHit = p ? p.events.some((e) => isSwungTick(e.on)) : false;
   const total = kick.size + snare.size + clap.size + hatC.size + hatO.size + perc.size;
   const f = {
     pulse: kick.size >= 2,
@@ -47,7 +50,7 @@ export function readGroove(c) {
     offhats: hasAll(hatO, [3, 7, 11, 15]),
     synco: steps(kick).some((n) => (n - 1) % 4 !== 0) || steps(back).some((n) => n % 2 === 0),
     bassLock: bass.filter((e) => kickOn.has(e.on)).length >= 2,
-    swing: c.swing >= 58 && hats.size >= 4,
+    swing: c.swing >= 58 && hats.size >= 4 && swungHit,
     perc: perc.size >= 3,
   };
   const weights = { pulse: 18, four: 10, backbeat: 18, drive: 10, offhats: 8, synco: 10, bassLock: 10, swing: 6, perc: 6 };
@@ -89,7 +92,7 @@ export function nextIdea(reading) {
     bassLock: 'Put bass notes on two of your kick steps.',
     four: 'Try a kick on every beat: 1, 5, 9 and 13.',
     offhats: 'Try open hats on 3, 7, 11 and 15.',
-    swing: 'Turn swing up past 58% and listen to the hats bounce.',
+    swing: 'Turn swing up past 58% and put hats on in-between steps (2, 4, 6 …). Swing only moves those, so that is where you hear the bounce.',
     perc: 'Add three or more percussion hits.',
   };
   return `Next idea: ${tips[miss]}`;
@@ -146,6 +149,10 @@ export function applyIdea(c, id = ideaId(readGroove(c))) {
       if (!p.events.some((e) => e.track === 'bass' && e.on === on)) out = toggleStep(out, pid, 'bass', s - 1, SIXTEENTH, { midi: 36 });
     }
   }
-  if (id === 'swing') out = setSwingOp(out, 62);
+  if (id === 'swing') {
+    // Swing needs notes on the in-between steps to be heard: add closed hats there if none are.
+    if (!getPattern(out, pid).events.some((e) => isSwungTick(e.on))) for (const s of [2, 4, 6, 8, 10, 12, 14, 16]) add('hatC', s);
+    out = setSwingOp(out, 62);
+  }
   return out;
 }

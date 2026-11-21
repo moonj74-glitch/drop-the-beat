@@ -6,6 +6,7 @@ import { getPattern, getTrack } from './model.js';
 import { laneCells } from './scoring.js';
 import { SIXTEENTH, DRUM_TRACKS } from './constants.js';
 import { CLAVE } from './scoring.js';
+import { isSwungTick } from './timeline.js';
 
 const cells = (c, track) => laneCells(getPattern(c, c.main), track, SIXTEENTH);
 const has = (c, track, steps) => { const set = cells(c, track); return steps.every((st) => set.has(String(st))); };
@@ -23,7 +24,8 @@ export const LEVELS = Object.freeze([
     challenges: [
       { id: 'four', title: 'Four on the floor', text: 'Kick on every beat: steps 1, 5, 9 and 13.', check: (c) => has(c, 'kick', [1, 5, 9, 13]) },
       { id: 'offbeat', title: 'Off-beat hats', text: 'Open hats between the beats: steps 3, 7, 11 and 15.', check: (c) => has(c, 'hatO', [3, 7, 11, 15]) },
-      { id: 'swing', title: 'Swing it', text: 'Turn swing up to 60% or more, then listen to the hats bounce.', check: (c) => c.swing >= 60 },
+      { id: 'swing', title: 'Swing it', text: 'Turn swing up to 60% or more and put at least one hit on an in-between step (2, 4, 6 …), then listen to it bounce.',
+        check: (c) => c.swing >= 60 && getPattern(c, c.main).events.some((e) => isSwungTick(e.on)) },
       { id: 'clave', title: 'Clave time', text: 'Set percussion to Clave and play son clave 3-2: steps 1, 4, 7, 11 and 13.', check: (c) => percIs(c, 'dtb.clave.v1') && has(c, 'perc', CLAVE.son32) },
       { id: 'lock', title: 'Lock the bass', text: 'Put bass notes on at least two of your kick steps.',
         check: (c) => { const k = new Set(getPattern(c, c.main).events.filter((e) => e.track === 'kick').map((e) => e.on)); return bassNotes(c).filter((e) => k.has(e.on)).length >= 2; } },

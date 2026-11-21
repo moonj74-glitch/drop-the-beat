@@ -3,7 +3,7 @@
 // never counts), and the songs the Studio writes never meet any of them by themselves.
 import { getPattern, arrangementTicks, getTrack } from '../core/model.js';
 import { barTicks } from '../core/music.js';
-import { secPerTick } from '../core/timeline.js';
+import { secPerTick, isSwungTick } from '../core/timeline.js';
 
 const used = (c) => (c.sections.length ? [...new Set(c.sections.map((s) => s.pattern))] : [c.main]).map((id) => getPattern(c, id)).filter(Boolean);
 
@@ -77,9 +77,9 @@ export const SESSIONS = Object.freeze([
   },
   {
     id: 'swing', title: 'Find the swing',
-    ask: 'Set swing to 60% or more.',
+    ask: 'Set swing to 60% or more, with some notes on the in-between sixteenths for it to move.',
     knobs: 'Swing delays every second sixteenth a little. Same notes, looser feel.',
-    check: (c) => c.swing >= 60,
+    check: (c) => c.swing >= 60 && used(c).some((p) => p.events.some((e) => isSwungTick(e.on))),
   },
   {
     id: 'radio', title: 'Radio length',

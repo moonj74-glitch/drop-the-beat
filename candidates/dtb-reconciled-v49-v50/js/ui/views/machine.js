@@ -10,7 +10,7 @@ import { onPlayhead, newSourceId, exampleButton } from '../player.js';
 import { track, viewSignal } from '../scope.js';
 import { cancelSpeech } from '../speech.js';
 import { engine } from '../../audio/engine.js';
-import { buildTimeline } from '../../core/timeline.js';
+import { buildTimeline, isSwungTick } from '../../core/timeline.js';
 import { buildCreation } from '../../core/build.js';
 import { getCreation, putCreation, allNames } from '../../core/workspace.js';
 import { getTrack, setTempo, withPattern, beginnerViewStatus } from '../../core/model.js';
@@ -229,6 +229,9 @@ export function machineView(main) {
     'aria-valuetext': `${current().tempo} beats per minute`,
     on: { change: (e) => doc.apply((c) => setTempo(c, Number(e.target.value))) } });
   const swingLabel = h('span', null, `Swing ${current().swing}%`);
+  // Swing only moves notes on the in-between steps; say so when it is up but has nothing to move.
+  const swingHint = h('p', { class: 'small muted swing-hint', 'data-swing-hint': '', hidden: true },
+    'Swing moves only the in-between steps (2, 4, 6 …). Put a hit on one of them to hear the bounce.');
   const swing = h('input', { type: 'range', min: '50', max: '75', step: '1', value: String(current().swing), 'data-action': 'machine-swing', 'aria-label': 'Swing percent',
     'aria-valuetext': `${current().swing} percent`,
     on: { change: (e) => doc.apply((c) => setSwing(c, Number(e.target.value))) } });
@@ -275,6 +278,8 @@ export function machineView(main) {
     swingLabel.textContent = `Swing ${c.swing}%`;
     swing.value = String(c.swing);
     swing.setAttribute('aria-valuetext', `${c.swing} percent`);
+    const main = c.patterns.find((p) => p.id === c.main);
+    swingHint.hidden = !(c.swing > 50 && main && !main.events.some((e) => isSwungTick(e.on)));
     renderChallenge();
     const percPad = pads.querySelector('[data-pad="perc"] .pad-label');
     if (percPad) percPad.textContent = `Percussion (${SOUNDS[getTrack(c, 'perc').sound].label})`;
@@ -426,6 +431,7 @@ export function machineView(main) {
       h('div', { class: 'toolbar hw-transport' }, playBtn, stopBtn, undoBtn, clearBtn,
         h('label', { class: 'slider hw-fader' }, tempoLabel, tempo),
         h('label', { class: 'slider hw-fader' }, swingLabel, swing)),
+      swingHint,
       h('div', { class: 'toolbar' }, grooveSel,
         button('Export WAV', () => openExportDialog(current), { class: 'btn small', 'data-action': 'machine-export' }),
         button('Share link', () => openShareDialog(current()), { class: 'btn small', 'data-action': 'machine-share' }))),
