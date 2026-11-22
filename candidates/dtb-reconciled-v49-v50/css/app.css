@@ -391,6 +391,13 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
 .toast.out { opacity: 0; }
 @keyframes toast-in { from { transform: translateY(10px); opacity: 0; } }
 [data-motion="reduce"] .toast { animation: none; }
+.care-note { max-width: 1068px; margin: .7rem auto 0; display: flex; gap: .75rem; align-items: center; }
+@media (max-width: 1100px) { .care-note { margin: .7rem 1rem 0; } }
+.care-note p { margin: 0; flex: 1; }
+/* goal and result lists (dub stop, Studio missions): the ✓/○ is the marker */
+.mix-results { list-style: none; padding: 0; margin: .5rem 0; }
+.mix-results li { margin: .2rem 0; }
+.mix-results li.warn { font-weight: 600; }
 .lib-item { align-items: center; }
 .lib-thumb { flex: 0 0 auto; border-radius: 6px; }
 .lib-text { flex: 1 1 200px; }

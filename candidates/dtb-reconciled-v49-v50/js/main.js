@@ -7,6 +7,7 @@ import { startRouter } from './ui/router.js';
 import { installPointerGuard } from './ui/guard.js';
 import { engine } from './audio/engine.js';
 import { openConflictDialog } from './ui/views/data.js';
+import { installEarCare } from './ui/care.js';
 
 async function start() {
   installPointerGuard();
@@ -17,6 +18,7 @@ async function start() {
   document.addEventListener('keydown', unlock, { capture: true });
   await boot();
   applySettings();
+  installEarCare();
   let conflictShown = false;
   onChange((kind) => {
     if (kind === 'save' && app.save.status === 'conflict' && !conflictShown) { conflictShown = true; openConflictDialog(); }

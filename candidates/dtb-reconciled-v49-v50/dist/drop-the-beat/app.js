@@ -10730,6 +10730,71 @@
 
   // js/main.js
   init_engine();
+
+  // js/ui/care.js
+  init_engine();
+  init_app();
+
+  // js/core/care.js
+  var BREAK_AFTER_MS = 45 * 60 * 1e3;
+  var tipSeen = (ws) => !!(ws && ws.ext && ws.ext.care && typeof ws.ext.care === "object" && ws.ext.care.tip === true);
+  var withTipSeen = (ws) => tipSeen(ws) ? ws : { ...ws, ext: { ...ws.ext || {}, care: { tip: true } } };
+  function listenClock(now = () => Date.now()) {
+    let total = 0;
+    let since = null;
+    return {
+      set(playing) {
+        const t = now();
+        if (playing && since === null) since = t;
+        else if (!playing && since !== null) {
+          total += t - since;
+          since = null;
+        }
+      },
+      ms: () => total + (since === null ? 0 : now() - since)
+    };
+  }
+
+  // js/ui/care.js
+  var TIP = "Headphones tip: start with your device volume low, then turn it up slowly until it feels comfortable. The game\u2019s own volume is in Settings.";
+  var BREAK = "You have been listening for a while. Give your ears a short break whenever you like. Your music will be right here.";
+  function note(kind, text) {
+    document.querySelector(".care-note")?.remove();
+    const el = h(
+      "aside",
+      { class: ["note", "care-note"], role: "status", "data-care": kind },
+      h("p", null, text),
+      button("Got it", () => el.remove(), { class: "btn small", "data-action": "care-dismiss" })
+    );
+    const main = document.querySelector("main");
+    if (main) main.before(el);
+    else document.body.append(el);
+  }
+  function installEarCare() {
+    const clock = listenClock();
+    let tipShown = false;
+    let breakShown = false;
+    let timer = null;
+    const check = () => {
+      if (breakShown || clock.ms() < BREAK_AFTER_MS) return;
+      breakShown = true;
+      note("break", BREAK);
+    };
+    engine.on(() => {
+      const playing = engine.state === "playing";
+      clock.set(playing);
+      if (playing && !tipShown && !tipSeen(app.ws)) {
+        tipShown = true;
+        note("tip", TIP);
+        if (app.mode === "writer" && !app.hold) update(withTipSeen);
+      }
+      clearInterval(timer);
+      timer = playing && !breakShown ? setInterval(check, 60 * 1e3) : null;
+      check();
+    });
+  }
+
+  // js/main.js
   async function start() {
     installPointerGuard();
     const { main } = buildShell(document.getElementById("app"));
@@ -10738,6 +10803,7 @@
     document.addEventListener("keydown", unlock, { capture: true });
     await boot();
     applySettings();
+    installEarCare();
     let conflictShown = false;
     onChange((kind) => {
       if (kind === "save" && app.save.status === "conflict" && !conflictShown) {
