@@ -100,6 +100,9 @@ html[data-module="studio"] body { background: radial-gradient(1200px 600px at 50
 .session-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem .9rem; }
 .session-card h2 { font-size: 1.05rem; margin: 0 0 .3rem; }
 .session-card.done { border-color: var(--ok); }
+/* a card with a heading link is tappable as a whole on phones (the link stays the one control) */
+.session-card { position: relative; }
+.session-card h2 a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
 .done-mark { color: var(--ok); font-size: .9rem; }
 .todo-mark { font-size: .9rem; }
 .note.pro { display: flex; gap: 1rem; align-items: center; }

@@ -20,6 +20,9 @@ test('client mission: the rough mix fails with numbers, muting is no fix, a real
   assert.equal(await page.locator('.main-nav a[href="#/missions"]').count(), 1, 'in the Studio menu');
   await go(page, '#/missions');
   assert.equal(await page.locator('[data-mission]').count(), 5);
+  const card = await page.locator('[data-mission="wide"]').boundingBox();
+  await page.mouse.click(card.x + card.width - 20, card.y + card.height - 15);
+  await page.waitForFunction(() => location.hash === '#/mission/wide'); // the whole card is the tap target
   await go(page, '#/mission/nope');
   assert.match(await page.locator('.flash').textContent(), /does not exist/);
 
