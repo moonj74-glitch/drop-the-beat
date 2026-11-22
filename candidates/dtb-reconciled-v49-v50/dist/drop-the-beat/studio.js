@@ -7394,6 +7394,7 @@
     function ask() {
       const q = makeQuestion(k.id, step, Math.random, n);
       const heard = /* @__PURE__ */ new Set();
+      let answered = false;
       const feedback = h("p", { class: "stars", "aria-live": "polite", "data-ears-feedback": "" });
       const choices = q.choices.map(([id, label]) => button(label, () => answer(id), { class: "btn", "data-answer": id, disabled: true }));
       const gate = h("p", { class: "small muted", "data-ears-heard": "no" }, q.clips.length > 1 ? `Hear ${q.clips.map(([l]) => l).join(" and ")} to the end, then answer.` : "Hear it to the end, then answer.");
@@ -7404,7 +7405,7 @@
         key: `ears-${n}-${i}`,
         onHeard: () => {
           heard.add(i);
-          if (heard.size === q.clips.length) {
+          if (heard.size === q.clips.length && !answered) {
             choices.forEach((b) => {
               b.disabled = false;
             });
@@ -7414,6 +7415,8 @@
         }
       }));
       function answer(id) {
+        if (answered) return;
+        answered = true;
         const right = id === q.answer;
         if (right) score++;
         choices.forEach((b) => {
@@ -7423,27 +7426,33 @@
         feedback.dataset.right = right ? "yes" : "no";
         announce(feedback.textContent);
         n++;
-        body.append(n < RUN_LENGTH ? button("Next question", ask, { class: "btn primary", "data-action": "ears-next" }) : finishBtn());
+        const next = n < RUN_LENGTH ? button("Next question", ask, { class: "btn primary", "data-action": "ears-next" }) : finishBtn();
+        body.append(next);
+        next.focus();
       }
+      const qLine = h("p", { "data-ears-q": String(n + 1), tabindex: "-1" }, `Question ${n + 1} of ${RUN_LENGTH}`);
       fill(
         body,
-        h("p", { "data-ears-q": String(n + 1) }, `Question ${n + 1} of ${RUN_LENGTH}`),
+        qLine,
         h("div", { class: "toolbar" }, ...clips),
         gate,
         h("div", { class: "row", role: "group", "aria-label": "Your answer" }, ...choices),
         feedback
       );
+      if (n > 0) qLine.focus();
     }
     const finishBtn = () => button("See my score", finish3, { class: "btn primary", "data-action": "ears-finish" });
     function finish3() {
       update((ws) => withMix(ws, { ears: afterRun(mixExt(ws).ears, k.id, score) }));
       const next = cleanEars(mixExt(app.ws).ears)[k.id].step;
       const msg = `${score} of ${RUN_LENGTH} right.${next > step ? " Next run is harder." : next < step ? " Next run is a little easier." : ""}`;
+      const scoreLine = h("p", { class: "stars", "data-ears-score": String(score), tabindex: "-1" }, msg);
       fill(
         body,
-        h("p", { class: "stars", "data-ears-score": String(score) }, msg),
+        scoreLine,
         h("div", { class: "toolbar" }, h("a", { class: "btn primary", href: `#/ears/${k.id}?again=${Date.now()}` }, "Another run"), h("a", { class: "btn", href: "#/ears" }, "All Golden Ears"))
       );
+      scoreLine.focus();
       announce(msg);
     }
     main.append(wrap);

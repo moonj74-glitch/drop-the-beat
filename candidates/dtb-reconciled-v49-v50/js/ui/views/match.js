@@ -69,17 +69,18 @@ export function matchRoundView(id, main) {
     if (!wrap.querySelector('[data-match-nosound]')) heardNote.after(h('div', { 'data-match-nosound': '' }, audioProblemNote(null), h('p', { class: 'small' }, 'Groove Match needs sound, so stars can only be earned once the target plays.')));
   });
 
-  const gridWrap = h('div');
-  const buildGrid = () => gridWrap.replaceChildren(stepGrid({
+  // Built once and refreshed, so focus, the phone's selected lane and listeners survive each edit.
+  const grid = stepGrid({
     getCreation: () => mine, apply: doc.apply, getPatternId: () => mine.main,
     lanes: tracks.map((t) => ({ track: t, kind: 'drum' })), stepTicks: SIXTEENTH, transportId: tr._id, percSelect: false,
-  }));
-  doc.onChange(() => { buildGrid(); result.textContent = ''; });
+  });
+  doc.onChange(() => { grid.refresh(); result.textContent = ''; });
 
   const hintRow = h('div', { class: 'row small-gap', role: 'group', 'aria-label': 'Hints: each shows one lane' });
   function renderHints() {
     fill(hintRow, h('span', { class: 'small' }, 'Stuck? Show one lane (costs a star):'),
-      ...tracks.map((t) => button(hinted.has(t) ? `${TRACK_LABELS[t]} shown` : `Show ${TRACK_LABELS[t]}`, () => reveal(t), { class: 'btn tiny', 'data-hint': t, disabled: hinted.has(t) })));
+      // A lane already paid for can be shown again for free (after Start over, Undo or a revisit).
+      ...tracks.map((t) => button(hinted.has(t) ? `Show ${TRACK_LABELS[t]} again` : `Show ${TRACK_LABELS[t]}`, () => reveal(t), { class: 'btn tiny', 'data-hint': t, 'data-hinted': hinted.has(t) ? 'yes' : 'no' })));
   }
   function reveal(t) {
     hinted.add(t);
@@ -88,6 +89,7 @@ export function matchRoundView(id, main) {
       ...p, events: [...p.events.filter((e) => e.track !== t), ...steps.map((s) => ({ track: t, on: (s - 1) * SIXTEENTH, gate: SIXTEENTH, vel: 100 }))],
     })));
     renderHints();
+    hintRow.querySelector(`[data-hint="${t}"]`)?.focus();
     announce(`${TRACK_LABELS[t]} lane shown.`);
   }
 
@@ -125,14 +127,13 @@ export function matchRoundView(id, main) {
     stage(),
     h('div', { class: 'toolbar' }, targetBtn, h('span', { class: 'small' }, 'Yours:'), tr),
     heardNote,
-    gridWrap,
+    grid,
     hintRow,
     h('div', { class: 'toolbar' }, checkBtn, button('↶ Undo', () => doc.undo(), { class: 'btn' }),
       // Lanes already shown stay counted for this visit, so Start over and Undo can't erase a hint.
       button('Start over', () => { if (doc.apply((c) => (getPattern(c, c.main).events.length ? withPattern(c, c.main, (p) => ({ ...p, events: [] })) : c))) fill(fb); }, { class: 'btn', 'data-action': 'match-reset' })),
     fb, result, nextWrap);
   main.append(wrap);
-  buildGrid();
   renderHints();
   renderNext();
 }

@@ -63,8 +63,13 @@ test('rebuild a groove by ear: check waits for hearing, lanes get feedback, star
   assert.match(await page.locator('[data-match-stars]').textContent(), /Exact match! ★★☆/, 'Start over does not erase a hint');
   await go(page, '#/match');
   await go(page, '#/match/backbeat');
-  assert.equal(await page.locator('[data-hint="kick"]').isDisabled(), true, 'leaving and coming back does not erase a hint');
-  assert.match(await page.locator('[data-hint="kick"]').textContent(), /Kick shown/);
+  assert.equal(await page.locator('[data-hint="kick"]').getAttribute('data-hinted'), 'yes', 'leaving and coming back does not erase a hint');
+  assert.match(await page.locator('[data-hint="kick"]').textContent(), /Show Kick again/);
+  await page.click('[data-hint="kick"]');
+  assert.equal(await page.locator('.cell[data-track="kick"][aria-pressed="true"]').count(), 2, 'a paid-for lane can be shown again');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.hint), 'kick', 'focus stays on the hint button');
+  await page.click('.cell[data-track="snare"][data-step="5"]');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.track), 'snare', 'editing keeps focus on the grid');
 
   // stars survive a reload; a lower score never replaces a better one
   await page.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();

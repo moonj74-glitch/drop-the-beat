@@ -393,7 +393,7 @@ export function machineView(main) {
       h('h2', { id: 'today-h' }, `Today’s Beat: ${p.title}`),
       h('p', { 'data-today-id': p.id }, p.text),
       h('p', { class: ['ch-status', ok ? 'ok' : ''], 'data-today-made': made ? 'yes' : 'no' },
-        ok ? '★ You made Today’s Beat! Play it loud.' : made ? '★ Made today. Your beat has changed since; that’s fine.' : '☆ Not yet. Edit your beat to make it.'),
+        ok ? '★ You made Today’s Beat! Give it a play.' : made ? '★ Made today. Your beat has changed since; that’s fine.' : '☆ Not yet. Edit your beat to make it.'),
       h('p', { class: 'small muted', 'data-today-total': '' },
         `${total ? `Days you’ve made Today’s Beat: ${total}. ` : ''}A new prompt comes each day. Skipping a day costs nothing.`));
   }
@@ -456,10 +456,10 @@ export function machineView(main) {
     unit.dataset.skin = cur;
     skinBox.replaceChildren(
       h('h2', { id: 'skin-h' }, 'Machine skin'),
-      h('div', { class: 'skin-list', role: 'radiogroup', 'aria-label': 'Machine skin' }, SKINS.map((s) => {
+      h('div', { class: 'skin-list', role: 'group', 'aria-label': 'Machine skin' }, SKINS.map((s) => {
         const has = owned.includes(s.id);
-        return h('button', { type: 'button', role: 'radio', class: ['chip', 'skin-chip', has ? '' : 'locked'], 'data-skin-id': s.id, 'aria-checked': s.id === cur ? 'true' : 'false', disabled: !has,
-          title: has ? s.title : `Locked: ${s.how}`, on: { click: () => { update((ws) => withLook(ws, { skin: s.id })); renderSkins(); announce(`${s.title} skin on.`); } } },
+        return h('button', { type: 'button', class: ['chip', 'skin-chip', has ? '' : 'locked', s.id === cur ? 'active' : ''], 'data-skin-id': s.id, 'aria-pressed': s.id === cur ? 'true' : 'false', disabled: !has,
+          title: has ? s.title : `Locked: ${s.how}`, on: { click: () => { update((ws) => withLook(ws, { skin: s.id })); if (unit.dataset.skin !== s.id) renderSkins(); skinBox.querySelector(`[data-skin-id="${s.id}"]`)?.focus(); announce(`${s.title} skin on.`); } } },
         h('span', { class: 'skin-swatch', 'data-swatch': s.id, 'aria-hidden': 'true' }), has ? s.title : `${s.title} 🔒`);
       })),
       h('ul', { class: 'small muted skin-how' }, SKINS.filter((s) => !owned.includes(s.id)).map((s) => h('li', null, `${s.title}: ${s.how}`))),

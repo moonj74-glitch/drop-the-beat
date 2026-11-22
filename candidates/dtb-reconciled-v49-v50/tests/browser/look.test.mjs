@@ -25,7 +25,8 @@ test('skins: Classic at first; an earned skin is announced once, equips at once 
   await page.locator('#announcer', { hasText: 'New machine skin: Deep blue' }).waitFor(); // screen readers hear it too (toasts are aria-hidden)
   await page.click('[data-skin-id="ocean"]');
   assert.equal(await page.locator('.hw-unit').getAttribute('data-skin'), 'ocean');
-  assert.equal(await page.locator('[data-skin-id="ocean"]').getAttribute('aria-checked'), 'true');
+  assert.equal(await page.locator('[data-skin-id="ocean"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.skinId), 'ocean', 'focus stays on the chosen skin');
   await page.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();
 
   await page.reload();

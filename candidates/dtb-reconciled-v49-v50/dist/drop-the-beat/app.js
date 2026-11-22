@@ -7189,7 +7189,7 @@
         h(
           "p",
           { class: ["ch-status", ok ? "ok" : ""], "data-today-made": made ? "yes" : "no" },
-          ok ? "\u2605 You made Today\u2019s Beat! Play it loud." : made ? "\u2605 Made today. Your beat has changed since; that\u2019s fine." : "\u2606 Not yet. Edit your beat to make it."
+          ok ? "\u2605 You made Today\u2019s Beat! Give it a play." : made ? "\u2605 Made today. Your beat has changed since; that\u2019s fine." : "\u2606 Not yet. Edit your beat to make it."
         ),
         h(
           "p",
@@ -7287,21 +7287,21 @@
       unit.dataset.skin = cur;
       skinBox.replaceChildren(
         h("h2", { id: "skin-h" }, "Machine skin"),
-        h("div", { class: "skin-list", role: "radiogroup", "aria-label": "Machine skin" }, SKINS.map((s2) => {
+        h("div", { class: "skin-list", role: "group", "aria-label": "Machine skin" }, SKINS.map((s2) => {
           const has2 = owned.includes(s2.id);
           return h(
             "button",
             {
               type: "button",
-              role: "radio",
-              class: ["chip", "skin-chip", has2 ? "" : "locked"],
+              class: ["chip", "skin-chip", has2 ? "" : "locked", s2.id === cur ? "active" : ""],
               "data-skin-id": s2.id,
-              "aria-checked": s2.id === cur ? "true" : "false",
+              "aria-pressed": s2.id === cur ? "true" : "false",
               disabled: !has2,
               title: has2 ? s2.title : `Locked: ${s2.how}`,
               on: { click: () => {
                 update((ws) => withLook(ws, { skin: s2.id }));
-                renderSkins();
+                if (unit.dataset.skin !== s2.id) renderSkins();
+                skinBox.querySelector(`[data-skin-id="${s2.id}"]`)?.focus();
                 announce(`${s2.title} skin on.`);
               } }
             },
@@ -10205,8 +10205,7 @@
     wrap.addEventListener("audiofail", () => {
       if (!wrap.querySelector("[data-match-nosound]")) heardNote.after(h("div", { "data-match-nosound": "" }, audioProblemNote(null), h("p", { class: "small" }, "Groove Match needs sound, so stars can only be earned once the target plays.")));
     });
-    const gridWrap = h("div");
-    const buildGrid = () => gridWrap.replaceChildren(stepGrid({
+    const grid = stepGrid({
       getCreation: () => mine,
       apply: doc.apply,
       getPatternId: () => mine.main,
@@ -10214,9 +10213,9 @@
       stepTicks: SIXTEENTH,
       transportId: tr._id,
       percSelect: false
-    }));
+    });
     doc.onChange(() => {
-      buildGrid();
+      grid.refresh();
       result.textContent = "";
     });
     const hintRow = h("div", { class: "row small-gap", role: "group", "aria-label": "Hints: each shows one lane" });
@@ -10224,7 +10223,7 @@
       fill(
         hintRow,
         h("span", { class: "small" }, "Stuck? Show one lane (costs a star):"),
-        ...tracks.map((t) => button(hinted.has(t) ? `${TRACK_LABELS[t]} shown` : `Show ${TRACK_LABELS[t]}`, () => reveal(t), { class: "btn tiny", "data-hint": t, disabled: hinted.has(t) }))
+        ...tracks.map((t) => button(hinted.has(t) ? `Show ${TRACK_LABELS[t]} again` : `Show ${TRACK_LABELS[t]}`, () => reveal(t), { class: "btn tiny", "data-hint": t, "data-hinted": hinted.has(t) ? "yes" : "no" }))
       );
     }
     function reveal(t) {
@@ -10235,6 +10234,7 @@
         events: [...p.events.filter((e) => e.track !== t), ...steps2.map((s2) => ({ track: t, on: (s2 - 1) * SIXTEENTH, gate: SIXTEENTH, vel: 100 }))]
       })));
       renderHints();
+      hintRow.querySelector(`[data-hint="${t}"]`)?.focus();
       announce(`${TRACK_LABELS[t]} lane shown.`);
     }
     function check() {
@@ -10274,7 +10274,7 @@
       stage(),
       h("div", { class: "toolbar" }, targetBtn, h("span", { class: "small" }, "Yours:"), tr),
       heardNote,
-      gridWrap,
+      grid,
       hintRow,
       h(
         "div",
@@ -10291,7 +10291,6 @@
       nextWrap
     );
     main.append(wrap);
-    buildGrid();
     renderHints();
     renderNext();
   }

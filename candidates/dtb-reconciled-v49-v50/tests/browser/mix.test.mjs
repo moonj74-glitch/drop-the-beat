@@ -53,6 +53,15 @@ test('client mission: the rough mix fails with numbers, muting is no fix, a real
   await page.click('[data-answer="center"]');
   assert.match(await page.locator('[data-ears-feedback]').textContent(), /(Right|Not quite).*hats were/);
   assert.equal(await page.locator('[data-action="ears-next"]').count(), 1);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.action), 'ears-next', 'focus moves to Next question');
+  // listening again after answering never reopens the answers (one answer per question)
+  await page.click('button.play:has-text("Hear the beat")');
+  await page.locator('button.play[aria-pressed="true"]').waitFor();
+  await page.locator('button.play[aria-pressed="true"]').waitFor({ state: 'detached', timeout: 20000 });
+  assert.equal(await page.locator('[data-answer="left"]').isDisabled(), true);
+  assert.equal(await page.locator('[data-action="ears-next"]').count(), 1);
+  await page.click('[data-action="ears-next"]');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.earsQ), '2', 'focus moves to the new question');
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });
