@@ -81,3 +81,23 @@ test('rebuild a groove by ear: check waits for hearing, lanes get feedback, star
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });
+
+test('phones: editing a lane keeps that lane selected and focused (the grid is refreshed, not rebuilt)', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  const w = watch(page);
+  await open(page, `${srv.base}?test=1`);
+  await page.evaluate(() => window.__dtb.app_mod.update((ws) => ({ ...ws, ext: { ...(ws.ext || {}), match: { best: { pulse: 1 } } } }))); // made-up progress opens round 2
+  await go(page, '#/match/backbeat');
+  await page.click('.part-picker button:has-text("Snare")');
+  const grid = await page.locator('.part-picker').evaluateHandle((el) => el.closest('[data-lane]')?.parentElement || el.parentElement);
+  await page.click('.cell[data-track="snare"][data-step="5"]');
+  await page.click('.cell[data-track="snare"][data-step="13"]');
+  assert.equal(await page.locator('.part-picker button[aria-checked="true"]').textContent(), 'Snare', 'still on Snare after editing');
+  assert.equal(await page.locator('.lane.selected').getAttribute('data-lane'), 'snare');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.track), 'snare', 'focus stays on the grid');
+  assert.equal(await grid.evaluate((el) => el.isConnected), true, 'the same grid, not a new one');
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});
