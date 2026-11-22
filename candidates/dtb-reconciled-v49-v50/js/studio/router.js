@@ -1,6 +1,6 @@
 // Studio hash router. Same disposal rules as Drop the Beat's router: every route change
 // stops playback and speech and disposes the previous view.
-import { h } from '../ui/dom.js';
+import { h, announce } from '../ui/dom.js';
 import { engine } from '../audio/engine.js';
 import { cancelSpeech } from '../ui/speech.js';
 import { markPanelOpened } from '../ui/guard.js';
@@ -34,6 +34,7 @@ export function resolve(main) {
   main.replaceChildren();
   if (flash) {
     main.append(h('p', { class: 'note warn flash', role: 'status' }, flash));
+    announce(flash); // a status that arrives already filled in is often not read out
     flash = null;
   }
   const raw = (location.hash || '').replace(/^#/, '');

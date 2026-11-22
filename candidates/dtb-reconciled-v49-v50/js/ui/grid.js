@@ -6,7 +6,7 @@ import { getPattern, laneMap, toggleStep, setStepPitch, setVelocity, toggleChord
 import { barTicks } from '../core/music.js';
 import { midiName, BASS_PENTATONIC, CHORD_NAMES, recognizeChord } from '../core/music.js';
 import { TRACK_SOUNDS, SOUNDS } from '../core/sounds.js';
-import { onPlayhead } from './player.js';
+import { onPlayheadWhile } from './player.js';
 import { track } from './scope.js';
 
 const VEL_LEVELS = [{ v: 120, label: 'loud' }, { v: 85, label: 'medium' }, { v: 45, label: 'soft' }];
@@ -257,7 +257,7 @@ export function stepGrid(opts) {
   }
 
   // Audio-clock playhead (only for this grid's own loop).
-  track(onPlayhead((pos, sourceId) => {
+  track(onPlayheadWhile(root, (pos, sourceId) => {
     let s = -1;
     let b = -1;
     if (pos && sourceId === opts.transportId && pos.timeline) {

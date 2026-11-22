@@ -117,6 +117,27 @@ test('timeline: select, repeat, move, add (copy, same, empty), own copy for shar
   await ctx.close();
 });
 
+test('keyboard: desk controls keep focus after they rebuild their part of the page', async () => {
+  const { ctx, page, w } = await fresh();
+  await writeSong(page, 'sunny', 'full');
+  const pressKeeps = async (sel, key) => {
+    await page.focus(sel);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.key || document.activeElement.tagName), key, sel);
+  };
+  await pressKeeps('[data-action="next-tip"]', 'next-tip');
+  await pressKeeps('[data-scope="pattern"]', 'scope-pattern');
+  const tl = await page.getAttribute('[data-section="2"]', 'data-key');
+  await pressKeeps('[data-section="2"]', tl);
+  await pressKeeps('[data-action="rep-plus"]', 'rep-plus');
+  await pressKeeps('[data-part="bass"]', 'part-bass');
+  await page.focus('[data-sec-role]');
+  await page.selectOption('[data-sec-role]', 'bridge');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.key), 'sec-role', 'a select that rebuilds keeps focus too');
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});
+
 test('playback: the control room, meters and playhead follow real notes only; Stop and leaving clean up', async () => {
   const { ctx, page, w } = await fresh();
   await writeSong(page, 'bouncy', 'short');

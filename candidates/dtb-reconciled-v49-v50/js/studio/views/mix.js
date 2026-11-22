@@ -38,8 +38,9 @@ export function missionView(id, main) {
   const doc = createDoc({ get: () => mine, set: (c) => { mine = c; stamp++; } });
   const used = [...new Set(getPattern(rough, rough.main).events.map((e) => e.track))];
   const strips = h('div', { class: 'strips mission-strips', 'data-mission-strips': '' });
-  const results = h('ul', { class: 'mix-results', 'aria-live': 'polite', 'data-mix-results': '' });
-  const verdict = h('p', { class: 'stars', 'aria-live': 'polite', 'data-mix-verdict': '' });
+  // both are read out by announce(), once
+  const results = h('ul', { class: 'mix-results', 'data-mix-results': '' });
+  const verdict = h('p', { class: 'stars', 'data-mix-verdict': '' });
 
   const slider = (label, attrs, onSet) => h('label', { class: 'slider' }, h('span', { class: 'small' }, label),
     h('input', { type: 'range', ...attrs, on: { change: (e) => onSet(Number(e.target.value)) } }));
@@ -75,7 +76,7 @@ export function missionView(id, main) {
       update((ws) => withMix(ws, { done: [...doneOf(ws), m.id] }));
       toast(`★ ${m.artist} is happy with the mix`);
     }
-    announce(`${j.pass ? 'Mix passes.' : 'Mix does not pass yet.'} ${j.results.map((r) => r.text).join(' ')}`);
+    announce(`${j.pass ? 'Mix passes.' : 'Mix does not pass yet.'} ${j.results.map((r) => r.text).join(' ')} ${verdict.textContent}`);
   }
 
   const tr = transport({ label: 'Play my mix', getCreation: () => mine, getPatternId: () => mine.main, editStamp: () => stamp });
@@ -131,7 +132,7 @@ export function earsRunView(kindId, main) {
     const q = makeQuestion(k.id, step, Math.random, n);
     const heard = new Set();
     let answered = false; // one answer per question, even after listening again
-    const feedback = h('p', { class: 'stars', 'aria-live': 'polite', 'data-ears-feedback': '' });
+    const feedback = h('p', { class: 'stars', 'data-ears-feedback': '' }); // read out by announce(), once
     const choices = q.choices.map(([id, label]) => button(label, () => answer(id), { class: 'btn', 'data-answer': id, disabled: true }));
     const gate = h('p', { class: 'small muted', 'data-ears-heard': 'no' }, q.clips.length > 1 ? `Hear ${q.clips.map(([l]) => l).join(' and ')} to the end, then answer.` : 'Hear it to the end, then answer.');
     const clips = q.clips.map(([label, c], i) => exampleButton({ label: `Hear ${label}`, getCreation: () => c, loops: 1, key: `ears-${n}-${i}`,

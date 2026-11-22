@@ -107,7 +107,7 @@ export function grooveBlock(block, ctx, s) {
       `${l.label}`, i < s.layer || s.full ? ' ✓' : i === s.layer ? ' ← now' : ' (later)')));
     const upto = s.full ? n : s.layer + 1;
     targetBtnWrap.replaceChildren(exampleButton({ label: s.full ? 'Hear the full target' : `Hear the target (${upto} layer${upto === 1 ? '' : 's'})`, getCreation: () => targetFor(upto), loops: 2, key: `tgt-${block.id}-${upto}` }));
-    const st = (on, label) => h('span', { class: ['star', on ? 'on' : ''], 'aria-label': `${label}: ${on ? 'earned' : 'not yet'}` }, on ? '★' : '☆', ' ', label);
+    const st = (on, label) => h('span', { class: ['star', on ? 'on' : ''], role: 'img', 'aria-label': `${label}: ${on ? 'earned' : 'not yet'}` }, on ? '★' : '☆', ' ', label);
     const starItems = [st(!!s.partStar, 'First layer'), st(!!s.full, 'Full groove')];
     if (block.variation) starItems.push(st(!!(s.varied && s.variationHeard), 'Your variation'));
     stars.replaceChildren(...starItems);

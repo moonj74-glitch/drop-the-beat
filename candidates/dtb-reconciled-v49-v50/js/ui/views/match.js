@@ -14,6 +14,9 @@ import { MATCH_LEVELS, MATCH_ROUNDS, roundById, roundLanes, compareRound, starsF
 const matchExt = (ws) => (ws.ext && ws.ext.match && typeof ws.ext.match === 'object' ? ws.ext.match : {});
 const bestOf = (ws) => cleanBest(matchExt(ws).best);
 const starText = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const starWords = (n) => `${n} of 3 stars`;
+// stars as one picture with a spoken name, so screen readers don't read each glyph
+const starsImg = (n) => h('span', { role: 'img', 'aria-label': starWords(n) }, starText(n));
 const hintedByRound = new Map(); // round id → lanes shown, kept across visits so leaving can't erase a hint
 
 export function matchListView(main) {
@@ -29,7 +32,7 @@ export function matchListView(main) {
         const open = roundOpen(r.id, best);
         const n = best[r.id] || 0;
         return h('li', null, open
-          ? h('a', { class: 'btn', href: `#/match/${r.id}`, 'data-round': r.id }, `${r.title} · `, h('span', { 'aria-label': `${n} of 3 stars` }, starText(n)))
+          ? h('a', { class: 'btn', href: `#/match/${r.id}`, 'data-round': r.id }, `${r.title} · `, starsImg(n))
           : h('span', { class: 'btn locked', 'aria-disabled': 'true', 'data-round': r.id }, `${r.title} 🔒`));
       })))),
     h('p', { class: 'small muted' }, 'Earn at least one star in a round to open the next. Groove Match never changes your saved beats or your lessons.'),
@@ -49,7 +52,7 @@ export function matchRoundView(id, main) {
   const doc = createDoc({ get: () => mine, set: (c) => { mine = c; stamp++; } });
 
   const fb = h('div', { class: 'feedback', 'aria-live': 'polite', 'data-match-feedback': '' });
-  const result = h('p', { class: 'stars', 'aria-live': 'polite', 'data-match-stars': '' });
+  const result = h('p', { class: 'stars', 'data-match-stars': '' }); // read out by announce(), once
   const checkBtn = button('Check my groove', check, { class: 'btn primary', 'data-action': 'match-check', disabled: true });
   const heardNote = h('p', { class: 'small muted', 'data-match-heard': 'no' }, 'Hear the target to the end first, then check.');
   const targetBtn = exampleButton({
@@ -106,7 +109,7 @@ export function matchRoundView(id, main) {
       update((ws) => ({ ...ws, ext: { ...(ws.ext || {}), match: { ...matchExt(ws), best: { ...bestOf(ws), [round.id]: stars } } } }));
       toast(`★ ${round.title}: ${stars} star${stars === 1 ? '' : 's'}`);
     }
-    announce(result.textContent);
+    announce(result.textContent.replace(starText(stars), starWords(stars)));
     renderNext();
   }
 
@@ -123,7 +126,7 @@ export function matchRoundView(id, main) {
       h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { href: '#/match' }, 'Groove Match'), ` › ${round.title}`),
       h('h1', { tabindex: '-1' }, `Groove Match: ${round.title}`),
       h('p', { class: 'lede' }, `${round.tempo} BPM. Lanes in this groove: ${tracks.map((t) => TRACK_LABELS[t]).join(', ')}.`),
-      h('p', { class: 'small muted' }, best ? `Your best: ${starText(best)}` : 'Not tried yet.')),
+      h('p', { class: 'small muted' }, best ? ['Your best: ', starsImg(best)] : 'Not tried yet.')),
     stage(),
     h('div', { class: 'toolbar' }, targetBtn, h('span', { class: 'small' }, 'Yours:'), tr),
     heardNote,

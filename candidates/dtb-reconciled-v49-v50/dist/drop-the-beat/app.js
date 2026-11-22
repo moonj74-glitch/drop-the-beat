@@ -2564,7 +2564,7 @@
           this.pauseInfo = null;
           this.unlocked = false;
           this._onVisibility = () => {
-            if (typeof document !== "undefined" && document.visibilityState === "hidden" && this.state === "playing") this.pause("background");
+            if (typeof document !== "undefined" && document.visibilityState === "hidden" && (this.state === "playing" || this.state === "starting")) this.pause("background");
           };
           if (typeof document !== "undefined") document.addEventListener("visibilitychange", this._onVisibility);
         }
@@ -2660,6 +2660,7 @@
           this.unlock();
           this._halt();
           this.source = source;
+          const token = this._playToken = (this._playToken || 0) + 1;
           this.state = "starting";
           this.pauseInfo = null;
           this._emit();
@@ -2670,12 +2671,12 @@
             } catch {
             }
           }
+          if (token !== this._playToken || this.state !== "starting") return false;
           if (ctx.state !== "running") {
             this.state = "idle";
             this._emit({ error: "Audio could not start. Tap Play again." });
             return false;
           }
-          if (this.source !== source) return false;
           this.cycle = 0;
           this.timeline = source.build(0);
           const barStart = fromBar > 0 && this.timeline.bars[fromBar] ? this.timeline.bars[fromBar].t : 0;
@@ -3394,6 +3395,16 @@
   function add(el, ...children) {
     el.append(...children.filter((c) => c !== null && c !== void 0 && c !== false));
     return el;
+  }
+  function keepFocusIn(root) {
+    const back = (e) => {
+      const from = e.target && e.target.closest ? e.target.closest("[data-key]") : null;
+      if (!from || from.isConnected || document.activeElement && document.activeElement !== document.body) return;
+      const el = root.querySelector(`[data-key="${CSS.escape(from.dataset.key)}"]`);
+      if (el && !el.disabled) el.focus({ preventScroll: true });
+    };
+    root.addEventListener("click", back);
+    root.addEventListener("change", back);
   }
   var liveRegion = null;
   function announce(msg) {
@@ -5204,10 +5215,10 @@
         h("p", { class: "small" }, blurb),
         h(
           "p",
-          { class: "phase-dots", "aria-label": `Phases: ${phases.filter((p) => st2.phases[p]).length} of 4 done` },
+          { class: "phase-dots", role: "img", "aria-label": `Phases: ${phases.filter((p) => st2.phases[p]).length} of 4 done` },
           ...phases.map((p) => h("span", { class: ["dot", st2.phases[p] ? "on" : ""] }, `${st2.phases[p] ? "\u25CF" : "\u25CB"} ${p[0].toUpperCase() + p.slice(1)} `))
         ),
-        h("p", { class: "small", "aria-label": `${stars} of 3 stars` }, "\u2605".repeat(stars) + "\u2606".repeat(3 - stars))
+        h("p", { class: "small", role: "img", "aria-label": `${stars} of 3 stars` }, "\u2605".repeat(stars) + "\u2606".repeat(3 - stars))
       );
     };
     const complete = campaignComplete(ws);
@@ -5293,6 +5304,18 @@
   function onPlayhead(fn) {
     playheadSubs.add(fn);
     return () => playheadSubs.delete(fn);
+  }
+  function onPlayheadWhile(el, fn) {
+    let shown = false;
+    const off = onPlayhead((pos, sid) => {
+      if (el.isConnected) shown = true;
+      else if (shown) {
+        off();
+        return;
+      }
+      fn(pos, sid);
+    });
+    return off;
   }
   engine.on(() => {
     if ((engine.state === "playing" || engine.state === "starting") && rafId === null) rafId = requestAnimationFrame(frame);
@@ -5771,7 +5794,7 @@
         target.focus();
       }
     }
-    track(onPlayhead((pos, sourceId) => {
+    track(onPlayheadWhile(root, (pos, sourceId) => {
       let s2 = -1;
       let b = -1;
       if (pos && sourceId === opts.transportId && pos.timeline) {
@@ -5936,7 +5959,7 @@
       target.tabIndex = 0;
       target.focus();
     }
-    track(onPlayhead((pos, sid) => {
+    track(onPlayheadWhile(root, (pos, sid) => {
       let s2 = -1;
       if (pos && sid === transportId && pos.timeline) s2 = Math.floor(pos.t / pos.timeline.secPerTick / stepTicks) % (Math.floor(barTicks(pattern().meter) / stepTicks) * pattern().bars);
       if (s2 !== playStep) {
@@ -6860,6 +6883,7 @@
       h("p", null, h("strong", null, "DJ Penny\u2019s quick start: "), "1) Tap a pad to hear it. 2) Tap squares in the grid to build your loop. 3) Press Play (or the Space bar) to hear it repeat. Your first change adds the beat to your library."),
       button("Got it", () => {
         tipDismissed = true;
+        main.querySelector("h1")?.focus();
         tip.remove();
       }, { class: "btn small", "data-action": "tip-dismiss" })
     ) : null;
@@ -8129,7 +8153,7 @@
       )));
       const upto = s2.full ? n : s2.layer + 1;
       targetBtnWrap.replaceChildren(exampleButton({ label: s2.full ? "Hear the full target" : `Hear the target (${upto} layer${upto === 1 ? "" : "s"})`, getCreation: () => targetFor(upto), loops: 2, key: `tgt-${block.id}-${upto}` }));
-      const st2 = (on, label) => h("span", { class: ["star", on ? "on" : ""], "aria-label": `${label}: ${on ? "earned" : "not yet"}` }, on ? "\u2605" : "\u2606", " ", label);
+      const st2 = (on, label) => h("span", { class: ["star", on ? "on" : ""], role: "img", "aria-label": `${label}: ${on ? "earned" : "not yet"}` }, on ? "\u2605" : "\u2606", " ", label);
       const starItems = [st2(!!s2.partStar, "First layer"), st2(!!s2.full, "Full groove")];
       if (block.variation) starItems.push(st2(!!(s2.varied && s2.variationHeard), "Your variation"));
       stars.replaceChildren(...starItems);
@@ -10160,6 +10184,8 @@
   var matchExt = (ws) => ws.ext && ws.ext.match && typeof ws.ext.match === "object" ? ws.ext.match : {};
   var bestOf = (ws) => cleanBest(matchExt(ws).best);
   var starText = (n) => "\u2605".repeat(n) + "\u2606".repeat(3 - n);
+  var starWords = (n) => `${n} of 3 stars`;
+  var starsImg = (n) => h("span", { role: "img", "aria-label": starWords(n) }, starText(n));
   var hintedByRound = /* @__PURE__ */ new Map();
   function matchListView(main) {
     const best = bestOf(app.ws);
@@ -10180,7 +10206,7 @@
         h("ol", { class: "match-rounds" }, l.rounds.map((r) => {
           const open = roundOpen(r.id, best);
           const n = best[r.id] || 0;
-          return h("li", null, open ? h("a", { class: "btn", href: `#/match/${r.id}`, "data-round": r.id }, `${r.title} \xB7 `, h("span", { "aria-label": `${n} of 3 stars` }, starText(n))) : h("span", { class: "btn locked", "aria-disabled": "true", "data-round": r.id }, `${r.title} \u{1F512}`));
+          return h("li", null, open ? h("a", { class: "btn", href: `#/match/${r.id}`, "data-round": r.id }, `${r.title} \xB7 `, starsImg(n)) : h("span", { class: "btn locked", "aria-disabled": "true", "data-round": r.id }, `${r.title} \u{1F512}`));
         }))
       )),
       h("p", { class: "small muted" }, "Earn at least one star in a round to open the next. Groove Match never changes your saved beats or your lessons."),
@@ -10201,7 +10227,7 @@
       stamp++;
     } });
     const fb = h("div", { class: "feedback", "aria-live": "polite", "data-match-feedback": "" });
-    const result = h("p", { class: "stars", "aria-live": "polite", "data-match-stars": "" });
+    const result = h("p", { class: "stars", "data-match-stars": "" });
     const checkBtn = button("Check my groove", check, { class: "btn primary", "data-action": "match-check", disabled: true });
     const heardNote = h("p", { class: "small muted", "data-match-heard": "no" }, "Hear the target to the end first, then check.");
     const targetBtn = exampleButton({
@@ -10269,7 +10295,7 @@
         update((ws) => ({ ...ws, ext: { ...ws.ext || {}, match: { ...matchExt(ws), best: { ...bestOf(ws), [round.id]: stars } } } }));
         toast(`\u2605 ${round.title}: ${stars} star${stars === 1 ? "" : "s"}`);
       }
-      announce(result.textContent);
+      announce(result.textContent.replace(starText(stars), starWords(stars)));
       renderNext();
     }
     const nextWrap = h("p");
@@ -10286,7 +10312,7 @@
         h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: "#/match" }, "Groove Match"), ` \u203A ${round.title}`),
         h("h1", { tabindex: "-1" }, `Groove Match: ${round.title}`),
         h("p", { class: "lede" }, `${round.tempo} BPM. Lanes in this groove: ${tracks.map((t) => TRACK_LABELS[t]).join(", ")}.`),
-        h("p", { class: "small muted" }, best ? `Your best: ${starText(best)}` : "Not tried yet.")
+        h("p", { class: "small muted" }, best ? ["Your best: ", starsImg(best)] : "Not tried yet.")
       ),
       stage(),
       h("div", { class: "toolbar" }, targetBtn, h("span", { class: "small" }, "Yours:"), tr),
@@ -10460,6 +10486,10 @@
       applySettings();
       if (patch.volume !== void 0) engine.setListeningGain(patch.volume);
     };
+    const sayValue = (input, label, spoken) => {
+      input.previousElementSibling.textContent = label;
+      input.setAttribute("aria-valuetext", spoken);
+    };
     const radio = (name, value, label, current, patch) => h(
       "label",
       { class: "radio" },
@@ -10507,7 +10537,7 @@
             "aria-valuetext": `${Math.round(s2.volume * 100)} percent`,
             on: { change: (e) => {
               set2({ volume: Number(e.target.value) / 100 });
-              main.querySelector(".vol-label") && null;
+              sayValue(e.target, `Volume ${e.target.value}%`, `${e.target.value} percent`);
             } }
           })
         ),
@@ -10524,7 +10554,19 @@
             "label",
             { class: "slider" },
             h("span", null, `Speed ${s2.readRate.toFixed(1)}\xD7`),
-            h("input", { type: "range", min: "0.5", max: "2", step: "0.1", value: String(s2.readRate), on: { change: (e) => set2({ readRate: Number(e.target.value) }) } })
+            h("input", {
+              type: "range",
+              min: "0.5",
+              max: "2",
+              step: "0.1",
+              value: String(s2.readRate),
+              "aria-valuetext": `${s2.readRate.toFixed(1)} times`,
+              on: { change: (e) => {
+                const r = Number(e.target.value);
+                set2({ readRate: r });
+                sayValue(e.target, `Speed ${r.toFixed(1)}\xD7`, `${r.toFixed(1)} times`);
+              } }
+            })
           ),
           h(
             "div",
@@ -10659,7 +10701,14 @@
   var flash = null;
   function parseHash(hash) {
     const raw = (hash || "").replace(/^#/, "");
-    if (raw.startsWith(SHARE_PREFIX)) return { share: decodeURIComponent(raw.slice(SHARE_PREFIX.length)) };
+    if (raw.startsWith(SHARE_PREFIX)) {
+      const code = raw.slice(SHARE_PREFIX.length);
+      try {
+        return { share: decodeURIComponent(code) };
+      } catch {
+        return { share: code };
+      }
+    }
     const [path, query] = raw.split("?");
     const parts = path.split("/").filter(Boolean);
     return { parts, query: new URLSearchParams(query || "") };
@@ -10678,6 +10727,7 @@
     main.replaceChildren();
     if (flash) {
       main.append(h("p", { class: "note warn flash", role: "status" }, flash));
+      announce(flash);
       flash = null;
     }
     const r = parseHash(location.hash);
@@ -10780,7 +10830,10 @@
       "aside",
       { class: ["note", "care-note"], role: "status", "data-care": kind },
       h("p", null, text),
-      button("Got it", () => el.remove(), { class: "btn small", "data-action": "care-dismiss" })
+      button("Got it", () => {
+        if (el.contains(document.activeElement)) document.querySelector("main h1")?.focus();
+        el.remove();
+      }, { class: "btn small", "data-action": "care-dismiss" })
     );
     const main = document.querySelector("main");
     if (main) main.before(el);
@@ -10844,6 +10897,7 @@
       announce(`${msg} Pick it on the beat machine.`);
     }));
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", applySettings);
+    keepFocusIn(main);
     startRouter(main);
     if (new URLSearchParams(location.search).has("test")) {
       const mods = {

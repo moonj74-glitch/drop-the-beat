@@ -25,7 +25,7 @@ export class AudioEngine {
     this.pauseInfo = null; // { reason, bar }
     this.unlocked = false;
     this._onVisibility = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && this.state === 'playing') this.pause('background');
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && (this.state === 'playing' || this.state === 'starting')) this.pause('background');
     };
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this._onVisibility);
   }
@@ -117,6 +117,7 @@ export class AudioEngine {
     this.unlock();
     this._halt();
     this.source = source;
+    const token = (this._playToken = (this._playToken || 0) + 1);
     this.state = 'starting';
     this.pauseInfo = null;
     this._emit();
@@ -124,12 +125,13 @@ export class AudioEngine {
     if (ctx.state !== 'running') {
       try { await ctx.resume(); } catch { /* reported below */ }
     }
+    // a newer play, a stop or a pause (e.g. the tab was hidden) came while resuming
+    if (token !== this._playToken || this.state !== 'starting') return false;
     if (ctx.state !== 'running') {
       this.state = 'idle';
       this._emit({ error: 'Audio could not start. Tap Play again.' });
       return false;
     }
-    if (this.source !== source) return false; // superseded while resuming
     this.cycle = 0;
     this.timeline = source.build(0);
     const barStart = fromBar > 0 && this.timeline.bars[fromBar] ? this.timeline.bars[fromBar].t : 0;

@@ -108,7 +108,7 @@ export function machineView(main) {
   let adoptedId = saved ? saved.id : null;
   const tip = !saved && !tipDismissed ? h('div', { class: 'note tip', 'data-tip': '', role: 'note' },
     h('p', null, h('strong', null, 'DJ Penny’s quick start: '), '1) Tap a pad to hear it. 2) Tap squares in the grid to build your loop. 3) Press Play (or the Space bar) to hear it repeat. Your first change adds the beat to your library.'),
-    button('Got it', () => { tipDismissed = true; tip.remove(); }, { class: 'btn small', 'data-action': 'tip-dismiss' })) : null;
+    button('Got it', () => { tipDismissed = true; main.querySelector('h1')?.focus(); tip.remove(); }, { class: 'btn small', 'data-action': 'tip-dismiss' })) : null;
   const doc = createDoc({
     get: current,
     set: (c) => {

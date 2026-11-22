@@ -10,7 +10,7 @@ const BREAK = 'You have been listening for a while. Give your ears a short break
 function note(kind, text) {
   document.querySelector('.care-note')?.remove();
   const el = h('aside', { class: ['note', 'care-note'], role: 'status', 'data-care': kind },
-    h('p', null, text), button('Got it', () => el.remove(), { class: 'btn small', 'data-action': 'care-dismiss' }));
+    h('p', null, text), button('Got it', () => { if (el.contains(document.activeElement)) document.querySelector('main h1')?.focus(); el.remove(); }, { class: 'btn small', 'data-action': 'care-dismiss' }));
   const main = document.querySelector('main');
   if (main) main.before(el); else document.body.append(el); // in the page flow, so it never covers a control
 }

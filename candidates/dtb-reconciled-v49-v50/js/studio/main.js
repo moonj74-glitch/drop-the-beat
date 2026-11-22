@@ -9,6 +9,7 @@ import { engine } from '../audio/engine.js';
 import { openConflictDialog } from '../ui/views/data.js';
 import { installEarCare } from '../ui/care.js';
 import { registerOffline } from '../ui/offline.js';
+import { keepFocusIn } from '../ui/dom.js';
 
 async function start() {
   installPointerGuard();
@@ -26,6 +27,7 @@ async function start() {
     if (app.save.status !== 'conflict') conflictShown = false;
   });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applySettings);
+  keepFocusIn(main);
   startStudioRouter(main);
   if (new URLSearchParams(location.search).has('test')) {
     window.__dtb = {

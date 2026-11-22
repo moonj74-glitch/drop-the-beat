@@ -21,8 +21,10 @@ test('headphones tip: once on first play, dismissible, remembered, music keeps p
   assert.match(await page.locator('[data-care="tip"]').textContent(), /volume low/);
   assert.equal(await page.evaluate(() => window.__dtb.engine.state), 'playing', 'the tip never stops the music');
   assert.equal(await page.evaluate(() => window.__dtb.app.ws.ext.care.tip), true);
-  await page.click('[data-action="care-dismiss"]');
+  await page.focus('[data-action="care-dismiss"]');
+  await page.keyboard.press('Enter');
   assert.equal(await page.locator('.care-note').count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H1', 'keyboard focus is not dropped');
   await page.click('[data-action="machine-stop"]');
   await page.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();
   await page.reload();

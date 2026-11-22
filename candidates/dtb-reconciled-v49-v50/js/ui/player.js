@@ -23,6 +23,17 @@ export function onPlayhead(fn) {
   playheadSubs.add(fn);
   return () => playheadSubs.delete(fn);
 }
+// For a widget's playhead: stops by itself once `el` was on the page and has been replaced,
+// so rebuilding a grid inside one view never leaves the old one listening.
+export function onPlayheadWhile(el, fn) {
+  let shown = false;
+  const off = onPlayhead((pos, sid) => {
+    if (el.isConnected) shown = true;
+    else if (shown) { off(); return; }
+    fn(pos, sid);
+  });
+  return off;
+}
 engine.on(() => {
   if ((engine.state === 'playing' || engine.state === 'starting') && rafId === null) rafId = requestAnimationFrame(frame);
   if (engine.state !== 'playing') for (const fn of playheadSubs) { try { fn(null, null); } catch { /* ignore */ } }

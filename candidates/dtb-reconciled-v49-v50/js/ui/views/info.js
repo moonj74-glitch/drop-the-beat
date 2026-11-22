@@ -14,6 +14,8 @@ export function settingsView(main) {
     applySettings();
     if (patch.volume !== undefined) engine.setListeningGain(patch.volume);
   };
+  // keep a slider's visible label and spoken value in step with it
+  const sayValue = (input, label, spoken) => { input.previousElementSibling.textContent = label; input.setAttribute('aria-valuetext', spoken); };
   const radio = (name, value, label, current, patch) => h('label', { class: 'radio' },
     h('input', { type: 'radio', name, value: String(value), checked: current === value, on: { change: () => set(patch) } }), ` ${label}`);
   main.append(h('article', null,
@@ -30,12 +32,13 @@ export function settingsView(main) {
     h('fieldset', null, h('legend', null, 'Listening volume'),
       h('label', { class: 'slider' }, h('span', null, `Volume ${Math.round(s.volume * 100)}%`),
         h('input', { type: 'range', min: '0', max: '100', value: String(Math.round(s.volume * 100)), 'aria-valuetext': `${Math.round(s.volume * 100)} percent`,
-          on: { change: (e) => { set({ volume: Number(e.target.value) / 100 }); main.querySelector('.vol-label') && null; } } })),
+          on: { change: (e) => { set({ volume: Number(e.target.value) / 100 }); sayValue(e.target, `Volume ${e.target.value}%`, `${e.target.value} percent`); } } })),
       h('p', { class: 'small muted' }, 'This can lower the game’s output but never raise it above full scale, and playback is limited to a −1 dBFS digital peak. That is a digital limit, not a promise about how loud headphones or speakers will be — keep your device volume comfortable.')),
     h('fieldset', null, h('legend', null, 'Read aloud'),
       speechSupported() ? h('div', null,
         h('label', { class: 'slider' }, h('span', null, `Speed ${s.readRate.toFixed(1)}×`),
-          h('input', { type: 'range', min: '0.5', max: '2', step: '0.1', value: String(s.readRate), on: { change: (e) => set({ readRate: Number(e.target.value) }) } })),
+          h('input', { type: 'range', min: '0.5', max: '2', step: '0.1', value: String(s.readRate), 'aria-valuetext': `${s.readRate.toFixed(1)} times`,
+            on: { change: (e) => { const r = Number(e.target.value); set({ readRate: r }); sayValue(e.target, `Speed ${r.toFixed(1)}×`, `${r.toFixed(1)} times`); } } })),
         h('div', { class: 'row' },
           button('Test read-aloud', () => speak(['This is how lessons are read aloud. Press Stop reading at any time.'], { rate: app.ws.settings.readRate }), { class: 'btn small' }),
           button('Stop', () => cancelSpeech(), { class: 'btn small' })))

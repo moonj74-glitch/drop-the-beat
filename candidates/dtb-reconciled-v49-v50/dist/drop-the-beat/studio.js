@@ -2547,7 +2547,7 @@
           this.pauseInfo = null;
           this.unlocked = false;
           this._onVisibility = () => {
-            if (typeof document !== "undefined" && document.visibilityState === "hidden" && this.state === "playing") this.pause("background");
+            if (typeof document !== "undefined" && document.visibilityState === "hidden" && (this.state === "playing" || this.state === "starting")) this.pause("background");
           };
           if (typeof document !== "undefined") document.addEventListener("visibilitychange", this._onVisibility);
         }
@@ -2643,6 +2643,7 @@
           this.unlock();
           this._halt();
           this.source = source;
+          const token = this._playToken = (this._playToken || 0) + 1;
           this.state = "starting";
           this.pauseInfo = null;
           this._emit();
@@ -2653,12 +2654,12 @@
             } catch {
             }
           }
+          if (token !== this._playToken || this.state !== "starting") return false;
           if (ctx.state !== "running") {
             this.state = "idle";
             this._emit({ error: "Audio could not start. Tap Play again." });
             return false;
           }
-          if (this.source !== source) return false;
           this.cycle = 0;
           this.timeline = source.build(0);
           const barStart = fromBar > 0 && this.timeline.bars[fromBar] ? this.timeline.bars[fromBar].t : 0;
@@ -3617,6 +3618,16 @@
     el.replaceChildren(...children.filter((c) => c !== null && c !== void 0 && c !== false));
     return el;
   }
+  function keepFocusIn(root) {
+    const back = (e) => {
+      const from = e.target && e.target.closest ? e.target.closest("[data-key]") : null;
+      if (!from || from.isConnected || document.activeElement && document.activeElement !== document.body) return;
+      const el = root.querySelector(`[data-key="${CSS.escape(from.dataset.key)}"]`);
+      if (el && !el.disabled) el.focus({ preventScroll: true });
+    };
+    root.addEventListener("click", back);
+    root.addEventListener("change", back);
+  }
   var liveRegion = null;
   function announce(msg) {
     if (!liveRegion) liveRegion = document.getElementById("announcer");
@@ -4573,6 +4584,10 @@
       applySettings();
       if (patch.volume !== void 0) engine.setListeningGain(patch.volume);
     };
+    const sayValue = (input, label, spoken) => {
+      input.previousElementSibling.textContent = label;
+      input.setAttribute("aria-valuetext", spoken);
+    };
     const radio = (name, value, label, current, patch) => h(
       "label",
       { class: "radio" },
@@ -4620,7 +4635,7 @@
             "aria-valuetext": `${Math.round(s2.volume * 100)} percent`,
             on: { change: (e) => {
               set2({ volume: Number(e.target.value) / 100 });
-              main.querySelector(".vol-label") && null;
+              sayValue(e.target, `Volume ${e.target.value}%`, `${e.target.value} percent`);
             } }
           })
         ),
@@ -4637,7 +4652,19 @@
             "label",
             { class: "slider" },
             h("span", null, `Speed ${s2.readRate.toFixed(1)}\xD7`),
-            h("input", { type: "range", min: "0.5", max: "2", step: "0.1", value: String(s2.readRate), on: { change: (e) => set2({ readRate: Number(e.target.value) }) } })
+            h("input", {
+              type: "range",
+              min: "0.5",
+              max: "2",
+              step: "0.1",
+              value: String(s2.readRate),
+              "aria-valuetext": `${s2.readRate.toFixed(1)} times`,
+              on: { change: (e) => {
+                const r = Number(e.target.value);
+                set2({ readRate: r });
+                sayValue(e.target, `Speed ${r.toFixed(1)}\xD7`, `${r.toFixed(1)} times`);
+              } }
+            })
           ),
           h(
             "div",
@@ -4702,6 +4729,18 @@
   function onPlayhead(fn) {
     playheadSubs.add(fn);
     return () => playheadSubs.delete(fn);
+  }
+  function onPlayheadWhile(el, fn) {
+    let shown = false;
+    const off = onPlayhead((pos, sid) => {
+      if (el.isConnected) shown = true;
+      else if (shown) {
+        off();
+        return;
+      }
+      fn(pos, sid);
+    });
+    return off;
   }
   engine.on(() => {
     if ((engine.state === "playing" || engine.state === "starting") && rafId === null) rafId = requestAnimationFrame(frame);
@@ -5424,7 +5463,7 @@
       target.tabIndex = 0;
       target.focus();
     }
-    track(onPlayhead((pos, sid) => {
+    track(onPlayheadWhile(root, (pos, sid) => {
       let s2 = -1;
       if (pos && sid === transportId && pos.timeline) s2 = Math.floor(pos.t / pos.timeline.secPerTick / stepTicks) % (Math.floor(barTicks(pattern().meter) / stepTicks) * pattern().bars);
       if (s2 !== playStep) {
@@ -5865,7 +5904,7 @@
         target.focus();
       }
     }
-    track(onPlayhead((pos, sourceId) => {
+    track(onPlayheadWhile(root, (pos, sourceId) => {
       let s2 = -1;
       let b = -1;
       if (pos && sourceId === opts.transportId && pos.timeline) {
@@ -7277,8 +7316,8 @@
     } });
     const used2 = [...new Set(getPattern(rough, rough.main).events.map((e) => e.track))];
     const strips = h("div", { class: "strips mission-strips", "data-mission-strips": "" });
-    const results = h("ul", { class: "mix-results", "aria-live": "polite", "data-mix-results": "" });
-    const verdict = h("p", { class: "stars", "aria-live": "polite", "data-mix-verdict": "" });
+    const results = h("ul", { class: "mix-results", "data-mix-results": "" });
+    const verdict = h("p", { class: "stars", "data-mix-verdict": "" });
     const slider = (label, attrs, onSet) => h(
       "label",
       { class: "slider" },
@@ -7342,7 +7381,7 @@
         update((ws) => withMix(ws, { done: [...doneOf(ws), m.id] }));
         toast(`\u2605 ${m.artist} is happy with the mix`);
       }
-      announce(`${j.pass ? "Mix passes." : "Mix does not pass yet."} ${j.results.map((r) => r.text).join(" ")}`);
+      announce(`${j.pass ? "Mix passes." : "Mix does not pass yet."} ${j.results.map((r) => r.text).join(" ")} ${verdict.textContent}`);
     }
     const tr = transport({ label: "Play my mix", getCreation: () => mine, getPatternId: () => mine.main, editStamp: () => stamp });
     const wrap = h("article", { class: "mission" });
@@ -7412,7 +7451,7 @@
       const q = makeQuestion(k.id, step, Math.random, n);
       const heard = /* @__PURE__ */ new Set();
       let answered = false;
-      const feedback = h("p", { class: "stars", "aria-live": "polite", "data-ears-feedback": "" });
+      const feedback = h("p", { class: "stars", "data-ears-feedback": "" });
       const choices = q.choices.map(([id, label]) => button(label, () => answer(id), { class: "btn", "data-answer": id, disabled: true }));
       const gate = h("p", { class: "small muted", "data-ears-heard": "no" }, q.clips.length > 1 ? `Hear ${q.clips.map(([l]) => l).join(" and ")} to the end, then answer.` : "Hear it to the end, then answer.");
       const clips = q.clips.map(([label, c], i) => exampleButton({
@@ -7493,6 +7532,7 @@
     main.replaceChildren();
     if (flash) {
       main.append(h("p", { class: "note warn flash", role: "status" }, flash));
+      announce(flash);
       flash = null;
     }
     const raw = (location.hash || "").replace(/^#/, "");
@@ -7590,7 +7630,10 @@
       "aside",
       { class: ["note", "care-note"], role: "status", "data-care": kind },
       h("p", null, text),
-      button("Got it", () => el.remove(), { class: "btn small", "data-action": "care-dismiss" })
+      button("Got it", () => {
+        if (el.contains(document.activeElement)) document.querySelector("main h1")?.focus();
+        el.remove();
+      }, { class: "btn small", "data-action": "care-dismiss" })
     );
     const main = document.querySelector("main");
     if (main) main.before(el);
@@ -7647,6 +7690,7 @@
       if (app.save.status !== "conflict") conflictShown = false;
     });
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", applySettings);
+    keepFocusIn(main);
     startStudioRouter(main);
     if (new URLSearchParams(location.search).has("test")) {
       window.__dtb = {

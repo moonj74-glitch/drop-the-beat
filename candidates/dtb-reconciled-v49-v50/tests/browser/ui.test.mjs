@@ -291,6 +291,30 @@ test('offline: the built game opens both pages without a connection after one vi
   await new Promise((r) => dist.close(r));
 });
 
+test('a share link cut off mid-code explains itself instead of a blank page', async () => {
+  const b = await launch();
+  const page = await b.newPage();
+  const w = watch(page);
+  await open(page, `${srv.base}?test=1#share=DTB1%3`);
+  assert.equal(await page.locator('main h1').textContent(), 'Shared creation');
+  assert.equal(await page.locator('main [role="alert"]').count(), 1);
+  assert.deepEqual(w.errors, []);
+  await b.close();
+});
+
+test('settings: the volume and read-aloud labels follow their sliders', async () => {
+  const b = await launch();
+  const page = await b.newPage();
+  await open(page, `${srv.base}?test=1`);
+  await go(page, '#/settings');
+  const vol = page.locator('input[type="range"]').first();
+  await vol.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+  assert.equal(await vol.getAttribute('aria-valuetext'), '75 percent');
+  assert.equal(await page.locator('label.slider span').first().textContent(), 'Volume 75%');
+  await b.close();
+});
+
 test('How to play: reachable from the footer, covers every part of the app', async () => {
   const b = await launch();
   const page = await b.newPage();

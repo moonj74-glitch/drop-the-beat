@@ -4,7 +4,7 @@ import { getPattern, setMelodyCell, barChord, setBarChord, laneMap, getTrack, se
 import { barTicks, MELODY_ROWS, midiName, PENTATONIC_PCS, CHORD_NAMES } from '../core/music.js';
 import { TRACK_IDS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, EIGHTH } from '../core/constants.js';
 import { TRACK_SOUNDS, SOUNDS } from '../core/sounds.js';
-import { onPlayhead } from './player.js';
+import { onPlayheadWhile } from './player.js';
 import { track } from './scope.js';
 import { LIMITS } from '../core/limits.js';
 import { isSwungTick } from '../core/timeline.js';
@@ -135,7 +135,7 @@ export function melodyGrid({ getCreation, apply, getPatternId, stepTicks = EIGHT
     target.focus();
   }
 
-  track(onPlayhead((pos, sid) => {
+  track(onPlayheadWhile(root, (pos, sid) => {
     let s = -1;
     if (pos && sid === transportId && pos.timeline) s = Math.floor(pos.t / pos.timeline.secPerTick / stepTicks) % (Math.floor(barTicks(pattern().meter) / stepTicks) * pattern().bars);
     if (s !== playStep) {

@@ -40,9 +40,9 @@ export function homeView(main) {
     return h('li', { class: ['stop-card', st.unlocked ? '' : 'locked'], 'data-stop': id },
       h('div', { class: 'stop-head' }, h('span', { class: 'lesson-icon', 'aria-hidden': 'true' }, icon(id, 40)), h('h3', null, h('a', { href }, title))),
       h('p', { class: 'small' }, blurb),
-      h('p', { class: 'phase-dots', 'aria-label': `Phases: ${phases.filter((p) => st.phases[p]).length} of 4 done` },
+      h('p', { class: 'phase-dots', role: 'img', 'aria-label': `Phases: ${phases.filter((p) => st.phases[p]).length} of 4 done` },
         ...phases.map((p) => h('span', { class: ['dot', st.phases[p] ? 'on' : ''] }, `${st.phases[p] ? '●' : '○'} ${p[0].toUpperCase() + p.slice(1)} `))),
-      h('p', { class: 'small', 'aria-label': `${stars} of 3 stars` }, '★'.repeat(stars) + '☆'.repeat(3 - stars)));
+      h('p', { class: 'small', role: 'img', 'aria-label': `${stars} of 3 stars` }, '★'.repeat(stars) + '☆'.repeat(3 - stars)));
   };
   const complete = campaignComplete(ws);
   main.append(

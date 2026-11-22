@@ -1,5 +1,5 @@
 // Hash router with progression guards and per-view disposal.
-import { h } from './dom.js';
+import { h, announce } from './dom.js';
 import { app } from './app.js';
 import { engine } from '../audio/engine.js';
 import { cancelSpeech } from './speech.js';
@@ -24,7 +24,10 @@ let flash = null;
 
 export function parseHash(hash) {
   const raw = (hash || '').replace(/^#/, '');
-  if (raw.startsWith(SHARE_PREFIX)) return { share: decodeURIComponent(raw.slice(SHARE_PREFIX.length)) };
+  if (raw.startsWith(SHARE_PREFIX)) {
+    const code = raw.slice(SHARE_PREFIX.length);
+    try { return { share: decodeURIComponent(code) }; } catch { return { share: code }; } // a cut-off link: the share view explains
+  }
   const [path, query] = raw.split('?');
   const parts = path.split('/').filter(Boolean);
   return { parts, query: new URLSearchParams(query || '') };
@@ -45,6 +48,7 @@ export function resolve(main) {
   main.replaceChildren();
   if (flash) {
     main.append(h('p', { class: 'note warn flash', role: 'status' }, flash));
+    announce(flash); // a status that arrives already filled in is often not read out
     flash = null;
   }
   const r = parseHash(location.hash);

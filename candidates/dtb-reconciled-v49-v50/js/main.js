@@ -1,6 +1,6 @@
 // Drop the Beat — entry point.
 import { app, boot, onChange, update } from './ui/app.js';
-import { toast, announce } from './ui/dom.js';
+import { toast, announce, keepFocusIn } from './ui/dom.js';
 import { SKINS, newSkins, withLook } from './core/look.js';
 import { buildShell, applySettings } from './ui/shell.js';
 import { startRouter } from './ui/router.js';
@@ -35,6 +35,7 @@ async function start() {
     announce(`${msg} Pick it on the beat machine.`); // toasts are aria-hidden
   }));
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applySettings);
+  keepFocusIn(main);
   startRouter(main);
   if (new URLSearchParams(location.search).has('test')) {
     const mods = {

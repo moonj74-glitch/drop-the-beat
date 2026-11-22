@@ -62,6 +62,19 @@ export function rerender(container, build) {
   }
 }
 
+// A click or change that rebuilds part of `root` would drop keyboard focus to the page body.
+// Put it back on the rebuilt control with the same data-key (no-op if focus went elsewhere).
+export function keepFocusIn(root) {
+  const back = (e) => {
+    const from = e.target && e.target.closest ? e.target.closest('[data-key]') : null;
+    if (!from || from.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+    const el = root.querySelector(`[data-key="${CSS.escape(from.dataset.key)}"]`);
+    if (el && !el.disabled) el.focus({ preventScroll: true });
+  };
+  root.addEventListener('click', back);
+  root.addEventListener('change', back);
+}
+
 let liveRegion = null;
 export function announce(msg) {
   if (!liveRegion) liveRegion = document.getElementById('announcer');
