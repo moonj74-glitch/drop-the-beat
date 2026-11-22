@@ -181,8 +181,19 @@ export class Store {
         backup = 'FAILED';
       }
     }
+    const writePrimary = () => this.adapter.set(this.keys.primary, text);
     try {
-      this.adapter.set(this.keys.primary, text);
+      try {
+        writePrimary();
+      } catch (e) {
+        // Storage is full only because of the backup just written. It equals the stored main
+        // save, so dropping it loses nothing: the main save wins and the backup is reported.
+        const quota = e && (e.name === 'QuotaExceededError' || e.code === 22);
+        if (!quota || backup !== 'OK' || typeof this.adapter.remove !== 'function') throw e;
+        try { this.adapter.remove(this.keys.backup); } catch { throw e; }
+        backup = 'FAILED';
+        writePrimary();
+      }
     } catch (e) {
       const name = e && e.name;
       if (name === 'QuotaExceededError' || name === 'SecurityError' || (e && e.code === 22)) {

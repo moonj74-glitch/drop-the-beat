@@ -114,6 +114,29 @@ test('store: quota failure is NOT_WRITTEN; backup failure is reported separately
   assert.notEqual(saved, null);
 });
 
+test('store: when only the backup copy fills storage, the main save still lands and the backup is reported', async () => {
+  let limit = Infinity;
+  const used = (m) => [...m].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const { store, base } = freshStore({}, (a) => ({ ...a, set: (k, v) => {
+    const old = base.map.has(k) ? k.length + base.map.get(k).length : 0;
+    if (used(base.map) - old + k.length + String(v).length > limit) { const e = new Error('full'); e.name = 'QuotaExceededError'; throw e; }
+    a.set(k, v);
+  } }));
+  store.load();
+  store.writable = true;
+  const ws = { ...newWorkspace(rnd), ext: { pad: ['y'.repeat(4000), 'y'.repeat(4000)] } }; // strings stay under maxStringLength
+  assert.equal((await store.commit(ws, 1)).status, SAVE.SAVED);
+  assert.equal((await store.commit(ws, 2)).status, SAVE.SAVED);
+  limit = used(base.map) + 500; // the bigger save fits alone, not next to a backup copy
+  const bigger = { ...ws, ext: { pad: ['y'.repeat(4000), 'y'.repeat(4000), 'y'.repeat(1000)] } };
+  for (const g of [3, 4]) {
+    const r = await store.commit(bigger, g);
+    assert.equal(r.status, SAVE.SAVED, `save ${g} lands`);
+    assert.equal(r.backup, 'FAILED');
+    assert.equal(parseStored(base.get(K.primary)).ws.ext.pad.length, 3);
+  }
+});
+
 test('store: readback mismatch is UNKNOWN; reconcile only reads and never rewrites the candidate', async () => {
   let lie = false;
   let writes = 0;

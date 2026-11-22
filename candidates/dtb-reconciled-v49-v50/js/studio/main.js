@@ -8,6 +8,7 @@ import { installPointerGuard } from '../ui/guard.js';
 import { engine } from '../audio/engine.js';
 import { openConflictDialog } from '../ui/views/data.js';
 import { installEarCare } from '../ui/care.js';
+import { registerOffline } from '../ui/offline.js';
 
 async function start() {
   installPointerGuard();
@@ -36,9 +37,7 @@ async function start() {
       sessions: await import('./sessions.js'),
     };
   }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !new URLSearchParams(location.search).has('nosw')) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
-  }
+  registerOffline();
   document.documentElement.dataset.ready = 'true';
 }
 

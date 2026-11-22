@@ -15,6 +15,10 @@ export function localStorageAdapter(ls) {
       guardKey(k);
       ls.setItem(k, v);
     },
+    remove: (k) => {
+      guardKey(k);
+      ls.removeItem(k);
+    },
   };
 }
 
@@ -36,6 +40,10 @@ export function memoryAdapter(initial = {}) {
     set: (k, v) => {
       guardKey(k);
       m.set(k, String(v));
+    },
+    remove: (k) => {
+      guardKey(k);
+      m.delete(k);
     },
   };
 }

@@ -1,5 +1,8 @@
 // Editors, accessibility, layouts, guards and HTTP root/subpath operation.
 import test from 'node:test';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createServer } from '../../tools/serve.mjs';
 import assert from 'node:assert/strict';
 import { startServer, launch, watch, open, go, block } from './helpers.mjs';
 
@@ -241,14 +244,22 @@ test('HTTP root and subpath: packaged local assets only, no failed requests, no 
   }
 });
 
+// page.waitForFunction does not wait for an async check, so poll one
+async function untilTrue(page, fn, ms = 15000) {
+  for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await page.evaluate(fn)) return;
+  throw new Error('timed out waiting for the offline copy');
+}
+
 test('offline: after one visit the game opens without a network connection (service worker, network first)', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await open(page, `${srv.base}?test=1`);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-  await page.reload();
-  await page.waitForSelector('html[data-ready="true"]');
-  assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), true);
+  // one visit only: the files this page loaded before the worker took over get kept
+  await untilTrue(page, async () => {
+    const own = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin));
+    return own.length > 20 && (await Promise.all(own.map((u) => caches.match(u)))).every(Boolean);
+  });
   await ctx.setOffline(true);
   await page.reload();
   await page.waitForSelector('html[data-ready="true"]', { timeout: 15000 });
@@ -257,6 +268,27 @@ test('offline: after one visit the game opens without a network connection (serv
   await page.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();
   await ctx.setOffline(false);
   await ctx.close();
+});
+
+test('offline: the built game opens both pages without a connection after one visit to the first', { skip: !fs.existsSync(new URL('../../dist/drop-the-beat/studio.js', import.meta.url)) && 'build first' }, async () => {
+  const dist = createServer({ root: fileURLToPath(new URL('../../dist/drop-the-beat/', import.meta.url)) });
+  await new Promise((r) => dist.listen(0, '127.0.0.1', r));
+  const base = `http://localhost:${dist.address().port}/`;
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto(`${base}index.html`);
+  await page.waitForSelector('html[data-ready="true"]');
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await untilTrue(page, async () => {
+    const urls = ['app.js', 'studio.js', 'css/app.css', 'css/studio.css', 'studio.html'].map((u) => new URL(u, location.href).href);
+    return (await Promise.all(urls.map((u) => caches.match(u)))).every(Boolean);
+  });
+  await ctx.setOffline(true);
+  await page.goto(`${base}studio.html`);
+  await page.waitForSelector('html[data-ready="true"]', { timeout: 15000 });
+  await ctx.setOffline(false);
+  await ctx.close();
+  await new Promise((r) => dist.close(r));
 });
 
 test('How to play: reachable from the footer, covers every part of the app', async () => {

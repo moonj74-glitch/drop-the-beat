@@ -12,9 +12,9 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png',
 };
-const ALLOWED_TOP = new Set(['index.html', 'studio.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'assets', 'LICENSES.md']);
+const ALLOWED_TOP = new Set(['index.html', 'studio.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'assets', 'LICENSES.md', 'app.js', 'studio.js']); // the last two: the built game
 
-export function createServer({ subpath = '/sub/path/' } = {}) {
+export function createServer({ subpath = '/sub/path/', root = ROOT } = {}) {
   return http.createServer(async (req, res) => {
     try {
       let url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -22,7 +22,7 @@ export function createServer({ subpath = '/sub/path/' } = {}) {
       if (url === '/' || url === '') url = '/index.html';
       const rel = path.normalize(url).replace(/^([/\\])+/, '');
       if (rel.startsWith('..') || !ALLOWED_TOP.has(rel.split(/[/\\]/)[0])) { res.writeHead(404); res.end('Not found'); return; }
-      const file = path.join(ROOT, rel);
+      const file = path.join(root, rel);
       const data = await fs.readFile(file);
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
       res.end(data);

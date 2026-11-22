@@ -1856,8 +1856,21 @@
               backup = "FAILED";
             }
           }
+          const writePrimary = () => this.adapter.set(this.keys.primary, text);
           try {
-            this.adapter.set(this.keys.primary, text);
+            try {
+              writePrimary();
+            } catch (e) {
+              const quota = e && (e.name === "QuotaExceededError" || e.code === 22);
+              if (!quota || backup !== "OK" || typeof this.adapter.remove !== "function") throw e;
+              try {
+                this.adapter.remove(this.keys.backup);
+              } catch {
+                throw e;
+              }
+              backup = "FAILED";
+              writePrimary();
+            }
           } catch (e) {
             const name = e && e.name;
             if (name === "QuotaExceededError" || name === "SecurityError" || e && e.code === 22) {
@@ -2006,6 +2019,10 @@
       set: (k, v) => {
         guardKey(k);
         ls.setItem(k, v);
+      },
+      remove: (k) => {
+        guardKey(k);
+        ls.removeItem(k);
       }
     };
   }
@@ -7603,6 +7620,13 @@
     });
   }
 
+  // js/ui/offline.js
+  function registerOffline() {
+    if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http") || new URLSearchParams(location.search).has("nosw")) return;
+    navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((reg) => reg.active && reg.active.postMessage({ keep: performance.getEntriesByType("resource").map((r) => r.name) })).catch(() => {
+    });
+  }
+
   // js/studio/main.js
   async function start() {
     installPointerGuard();
@@ -7635,10 +7659,7 @@
         sessions: await Promise.resolve().then(() => (init_sessions(), sessions_exports))
       };
     }
-    if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !new URLSearchParams(location.search).has("nosw")) {
-      navigator.serviceWorker.register("sw.js").catch(() => {
-      });
-    }
+    registerOffline();
     document.documentElement.dataset.ready = "true";
   }
   start();
