@@ -633,3 +633,7 @@ a:hover > .tm-spot.open { filter: brightness(1.15); }
 @media (max-width: 520px) { .dub-board th[scope="row"] { font-size: .8rem; } .dub-board td .chip { min-width: 2.6rem; padding-inline: .3rem; } }
 .card-grid { list-style: none; padding: 0; display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .block.card.locked { border-style: dashed; border-color: var(--line); background: var(--panel); }
+
+/* The golden record (Sound Cards page) */
+.gold-disc { flex: none; width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle, #3a2a00 0 9%, #f6d36b 10% 14%, #b8860b 15% 30%, #e9c45a 31% 33%, #a8790a 34% 60%, #f3d77a 61% 63%, #9c7008 64%); box-shadow: 0 0 0 2px #7a5600, 0 4px 12px rgba(0, 0, 0, .35); animation: gold-spin 6s linear infinite; }
+@keyframes gold-spin { to { transform: rotate(360deg); } }

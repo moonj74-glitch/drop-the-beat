@@ -1,6 +1,7 @@
 // Application state: the in-memory workspace, edit generations, autosave and storage mode.
 import { SAVE } from '../core/constants.js';
 import { newWorkspace } from '../core/workspace.js';
+import { withGoldRolls } from '../core/gold.js';
 import { encodeCode } from '../core/codes.js';
 import { Store } from '../storage/store.js';
 import { openBrowserStorage, legacyKeysPresent } from '../storage/adapter.js';
@@ -42,10 +43,12 @@ function notify(kind) {
 
 export const isDirty = () => app.generation > app.savedGeneration;
 
-// Apply a pure workspace transformation.
-export function update(fn, { save = true } = {}) {
-  const next = fn(app.ws);
+// Apply a pure workspace transformation. `reward: false` for imports and restores, which
+// bring in finished work but finish nothing new.
+export function update(fn, { save = true, reward = true } = {}) {
+  let next = fn(app.ws);
   if (!next || next === app.ws) return false;
+  if (reward) next = withGoldRolls(app.ws, next);
   app.ws = next;
   app.generation++;
   if (save) scheduleSave();

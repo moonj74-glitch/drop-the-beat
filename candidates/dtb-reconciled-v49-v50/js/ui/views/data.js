@@ -49,7 +49,7 @@ export function dataView(main) {
       h('p', { class: 'small' }, 'Copies its creations into your library. Creations with the same internal identity get new identities (references between them are updated). Your progress and settings stay as they are.'),
       button(`Add ${incoming.creations.length} creation${incoming.creations.length === 1 ? '' : 's'}`, () => {
         const res = addCreationsFrom(app.ws, incoming.creations, defaultRandom);
-        update(() => res.workspace);
+        update(() => res.workspace, { reward: false });
         preview.replaceChildren(h('p', { class: 'note ok' }, `Added ${res.added.length} creation${res.added.length === 1 ? '' : 's'}${res.remapped ? ` (${res.remapped} given new identities)` : ''}.`));
         input.value = '';
       }, { class: 'btn', 'data-action': 'import-add' }),
@@ -67,7 +67,7 @@ export function dataView(main) {
       button('Replace this workspace…', async () => {
         const ok = await confirmDialog({ title: 'Replace this workspace?', body: 'Everything listed above will change. This cannot be undone unless you downloaded your current workspace.', confirmLabel: 'Replace', danger: true });
         if (!ok) return;
-        update(() => ({ ...incoming, commit: app.ws.commit }));
+        update(() => ({ ...incoming, commit: app.ws.commit }), { reward: false });
         preview.replaceChildren(h('p', { class: 'note ok' }, 'Workspace replaced.'));
         input.value = '';
       }, { class: 'btn danger', 'data-action': 'import-replace' })));

@@ -9,6 +9,7 @@ import { engine } from '../audio/engine.js';
 import { openConflictDialog } from '../ui/views/data.js';
 import { installEarCare } from '../ui/care.js';
 import { registerOffline } from '../ui/offline.js';
+import { installGold } from '../ui/gold.js';
 import { keepFocusIn } from '../ui/dom.js';
 
 async function start() {
@@ -21,6 +22,7 @@ async function start() {
   await boot();
   applySettings();
   installEarCare();
+  installGold();
   let conflictShown = false;
   onChange((kind) => {
     if (kind === 'save' && app.save.status === 'conflict' && !conflictShown) { conflictShown = true; openConflictDialog(); }

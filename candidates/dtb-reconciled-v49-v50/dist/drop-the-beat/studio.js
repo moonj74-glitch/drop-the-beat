@@ -1343,9 +1343,9 @@
   }
   function describeCreation(c) {
     const bars = c.sections.length ? arrangementBars(c) : getPattern(c, c.main).bars;
-    const used2 = /* @__PURE__ */ new Set();
-    for (const p of c.patterns) for (const e of p.events) used2.add(e.track);
-    return { patterns: c.patterns.length, sections: c.sections.length, bars, tracks: TRACK_IDS.filter((t) => used2.has(t)) };
+    const used3 = /* @__PURE__ */ new Set();
+    for (const p of c.patterns) for (const e of p.events) used3.add(e.track);
+    return { patterns: c.patterns.length, sections: c.sections.length, bars, tracks: TRACK_IDS.filter((t) => used3.has(t)) };
   }
   function audibleTracks(c) {
     const pids = c.sections.length ? new Set(c.sections.map((s2) => s2.pattern)) : /* @__PURE__ */ new Set([c.main]);
@@ -1537,6 +1537,488 @@
         readRate: "Read-aloud speed",
         deckAssist: "Deck timing help"
       };
+    }
+  });
+
+  // js/core/scoring.js
+  function laneCells(pattern, track2, stepTicks, { pitched = false } = {}) {
+    const out = /* @__PURE__ */ new Set();
+    for (const e of pattern.events) {
+      if (e.track !== track2) continue;
+      if (e.on % stepTicks !== 0) {
+        out.add(`off:${e.on}${pitched ? ":" + e.midi : ""}`);
+        continue;
+      }
+      const step = e.on / stepTicks + 1;
+      out.add(pitched ? `${step}:${e.midi}` : `${step}`);
+    }
+    return out;
+  }
+  var CLAVE;
+  var init_scoring = __esm({
+    "js/core/scoring.js"() {
+      CLAVE = Object.freeze({
+        son32: [1, 4, 7, 11, 13],
+        rumba32: [1, 4, 8, 11, 13],
+        son23: [3, 5, 9, 12, 15],
+        rumba23: [3, 5, 9, 12, 16]
+      });
+    }
+  });
+
+  // js/core/timeline.js
+  function secPerTick(tempo) {
+    return 60 / (tempo * PPQ);
+  }
+  function swingDelaySec(tempo, swingPercent) {
+    return (2 * (swingPercent / 100) - 1) * SIXTEENTH * secPerTick(tempo);
+  }
+  function sequenceFor(c, scope2, patternId, loops) {
+    const byId = new Map(c.patterns.map((p) => [p.id, p]));
+    const seq = [];
+    if (scope2 === "arrangement" && c.sections.length) {
+      c.sections.forEach((s2, si) => {
+        for (let r = 0; r < s2.repeats; r++) seq.push({ pattern: byId.get(s2.pattern), section: si, repeat: r });
+      });
+    } else {
+      const p = byId.get(patternId || c.main);
+      for (let r = 0; r < loops; r++) seq.push({ pattern: p, section: -1, repeat: r });
+    }
+    return seq;
+  }
+  function buildTimeline(c, opts = {}) {
+    const { scope: scope2 = "pattern", patternId, loops = 1, solo = null, continueLoop = false } = opts;
+    const spt = secPerTick(c.tempo);
+    const swing = swingDelaySec(c.tempo, c.swing);
+    const tracks = Object.fromEntries(c.tracks.map((t) => [t.id, t]));
+    const seq = sequenceFor(c, scope2, patternId, loops);
+    const events = [];
+    const bars = [];
+    let tick = 0;
+    for (const item of seq) {
+      const p = item.pattern;
+      const bt = barTicks(p.meter);
+      for (let b = 0; b < p.bars; b++) {
+        bars.push({ t: (tick + b * bt) * spt, index: bars.length, patternId: p.id, section: item.section, meter: p.meter, ticks: bt, barInPattern: b });
+      }
+      for (const e of p.events) {
+        const tr = tracks[e.track];
+        if (solo ? e.track !== solo : tr.mute) continue;
+        if (tr.level <= 0) continue;
+        let t = (tick + e.on) * spt;
+        if (isSwungTick(e.on)) t += swing;
+        const ev = {
+          t,
+          dur: e.gate * spt,
+          sound: tr.sound,
+          params: resolveParams(tr.sound, tr.params),
+          vel: e.vel / 127,
+          track: e.track,
+          gain: tr.level,
+          pan: tr.pan
+        };
+        if (e.midi !== void 0) ev.midi = e.midi;
+        events.push(ev);
+      }
+      tick += patternTicks(p);
+    }
+    const musicEnd = tick * spt;
+    events.sort((a, b) => a.t - b.t || TRACK_ORDER[a.track] - TRACK_ORDER[b.track] || (a.midi ?? 0) - (b.midi ?? 0));
+    for (const track2 of MONO_TRACKS) {
+      const list = events.filter((e) => e.track === track2);
+      for (let i = 0; i < list.length; i++) {
+        const ev = list[i];
+        let nextT = i + 1 < list.length ? list[i + 1].t : null;
+        if (nextT === null && continueLoop && list.length) nextT = list[0].t + musicEnd;
+        if (nextT !== null && nextT < ev.t + ev.dur + releaseOf(ev.sound)) ev.cutAt = nextT;
+      }
+    }
+    let end = musicEnd;
+    for (const ev of events) {
+      const stop = ev.cutAt !== void 0 ? ev.cutAt + ENV.retriggerFade + ENV.stopPad : ev.t + voiceLength(ev.sound, ev.params, ev.dur);
+      ev.end = stop;
+      if (stop > end) end = stop;
+    }
+    return { events, musicEnd, end, tail: end - musicEnd, bars, secPerTick: spt, ticks: tick };
+  }
+  function barAt(timeline, sec) {
+    let lo = 0;
+    for (let i = 0; i < timeline.bars.length; i++) if (timeline.bars[i].t <= sec + 1e-9) lo = i;
+    return timeline.bars[lo] || null;
+  }
+  var TRACK_ORDER, isSwungTick;
+  var init_timeline = __esm({
+    "js/core/timeline.js"() {
+      init_constants();
+      init_sounds();
+      init_music();
+      TRACK_ORDER = Object.fromEntries(TRACK_IDS.map((t, i) => [t, i]));
+      isSwungTick = (on) => on % (2 * SIXTEENTH) === SIXTEENTH;
+    }
+  });
+
+  // js/core/challenges.js
+  function cleanMet(list) {
+    const known = new Set(CHALLENGES.map((c) => c.id));
+    return Array.isArray(list) ? [...new Set(list.filter((x) => typeof x === "string" && known.has(x)))] : [];
+  }
+  var cells, has, drumEvents, hits, bassNotes, backbeatish, percIs, LEVELS, CHALLENGES;
+  var init_challenges = __esm({
+    "js/core/challenges.js"() {
+      init_model();
+      init_scoring();
+      init_constants();
+      init_scoring();
+      init_timeline();
+      cells = (c, track2) => laneCells(getPattern(c, c.main), track2, SIXTEENTH);
+      has = (c, track2, steps2) => {
+        const set2 = cells(c, track2);
+        return steps2.every((st) => set2.has(String(st)));
+      };
+      drumEvents = (c) => getPattern(c, c.main).events.filter((e) => DRUM_TRACKS.includes(e.track));
+      hits = (c) => drumEvents(c).length;
+      bassNotes = (c) => getPattern(c, c.main).events.filter((e) => e.track === "bass").sort((a, b) => a.on - b.on);
+      backbeatish = (c) => cells(c, "snare").size + cells(c, "clap").size > 0;
+      percIs = (c, sound) => getTrack(c, "perc").sound === sound;
+      LEVELS = Object.freeze([
+        {
+          id: "warmup",
+          title: "Level 1: Warm-up",
+          challenges: [
+            { id: "four", title: "Four on the floor", text: "Kick on every beat: steps 1, 5, 9 and 13.", check: (c) => has(c, "kick", [1, 5, 9, 13]) },
+            { id: "offbeat", title: "Off-beat hats", text: "Open hats between the beats: steps 3, 7, 11 and 15.", check: (c) => has(c, "hatO", [3, 7, 11, 15]) },
+            {
+              id: "swing",
+              title: "Swing it",
+              text: "Turn swing up to 60% or more and put at least one hit on an in-between step (2, 4, 6\xA0\u2026), then listen to it bounce.",
+              check: (c) => c.swing >= 60 && getPattern(c, c.main).events.some((e) => isSwungTick(e.on))
+            },
+            { id: "clave", title: "Clave time", text: "Set percussion to Clave and play son clave 3-2: steps 1, 4, 7, 11 and 13.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.son32) },
+            {
+              id: "lock",
+              title: "Lock the bass",
+              text: "Put bass notes on at least two of your kick steps.",
+              check: (c) => {
+                const k = new Set(getPattern(c, c.main).events.filter((e) => e.track === "kick").map((e) => e.on));
+                return bassNotes(c).filter((e) => k.has(e.on)).length >= 2;
+              }
+            },
+            {
+              id: "less",
+              title: "Less is more",
+              text: "A groove with 8 drum hits or fewer \u2014 keep at least one kick and one snare or clap.",
+              check: (c) => {
+                const n = hits(c);
+                return n > 0 && n <= 8 && cells(c, "kick").size > 0 && backbeatish(c);
+              }
+            },
+            { id: "warmuptempo", title: "Warm-up tempo", text: "Set the tempo between 84 and 92 BPM.", check: (c) => c.tempo >= 84 && c.tempo <= 92 },
+            { id: "backbeat", title: "Backbeat", text: "A snare or a clap on beats 2 and 4 (steps 5 and 13).", check: (c) => ["snare", "clap"].some((t) => has(c, t, [5, 13])) }
+          ]
+        },
+        {
+          id: "groove",
+          title: "Level 2: Groove builder",
+          challenges: [
+            {
+              id: "syncopate",
+              title: "Syncopated snap",
+              text: "Put a snare or clap on an in-between step (an even-numbered step: 2, 4, 6 \u2026 16).",
+              check: (c) => ["snare", "clap"].some((t) => [...cells(c, t)].some((x) => Number(x) % 2 === 0))
+            },
+            {
+              id: "fill",
+              title: "Drum fill",
+              text: "Three or more drum hits in the last beat (steps 13\u201316).",
+              check: (c) => drumEvents(c).filter((e) => e.on >= 12 * SIXTEENTH && e.on < 16 * SIXTEENTH).length >= 3
+            },
+            {
+              id: "bassline",
+              title: "Bass line",
+              text: "At least four bass notes using three or more different pitches.",
+              check: (c) => {
+                const b = bassNotes(c);
+                return b.length >= 4 && new Set(b.map((e) => e.midi)).size >= 3;
+              }
+            },
+            { id: "rootdown", title: "Root down", text: "Start the bar with a bass note on step 1.", check: (c) => cells(c, "bass").size > 0 && bassNotes(c).some((e) => e.on === 0) },
+            {
+              id: "halftime",
+              title: "Half-time",
+              text: "Kick on step 1 and a snare only on step 9 \u2014 nowhere else.",
+              check: (c) => has(c, "kick", [1]) && cells(c, "snare").size === 1 && has(c, "snare", [9])
+            },
+            { id: "cowbell", title: "More cowbell", text: "Switch percussion to Cowbell and play at least four cowbell hits.", check: (c) => percIs(c, "dtb.cowbell.v1") && cells(c, "perc").size >= 4 },
+            { id: "uptempo", title: "Up-tempo", text: "Push the tempo to 120 BPM or faster.", check: (c) => c.tempo >= 120 },
+            { id: "stack", title: "Clap stack", text: "Snare and clap together on both step 5 and step 13.", check: (c) => has(c, "snare", [5, 13]) && has(c, "clap", [5, 13]) }
+          ]
+        },
+        {
+          id: "producer",
+          title: "Level 3: Producer",
+          challenges: [
+            { id: "clave23", title: "Son clave 2-3", text: "Clave sound, starting on the two-stroke side: steps 3, 5, 9, 12 and 15.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.son23) },
+            { id: "rumba", title: "Rumba clave", text: "Clave sound, rumba clave 3-2: steps 1, 4, 8, 11 and 13.", check: (c) => percIs(c, "dtb.clave.v1") && has(c, "perc", CLAVE.rumba32) },
+            { id: "tresillo", title: "Three-three-two", text: "Kick on steps 1, 4 and 7 \u2014 a 3+3+2 feel in the first half of the bar.", check: (c) => has(c, "kick", [1, 4, 7]) },
+            { id: "fullkit", title: "Full kit", text: "Use all six drum sounds at least once.", check: (c) => DRUM_TRACKS.every((t) => cells(c, t).size > 0) },
+            { id: "busy", title: "Busy bar", text: "Fill the bar with 24 or more drum hits \u2014 then decide if it still grooves.", check: (c) => hits(c) >= 24 },
+            {
+              id: "shuffle",
+              title: "Shuffle",
+              text: "Closed hats on all 16 steps with swing at 62% or more.",
+              check: (c) => c.swing >= 62 && cells(c, "hatC").size === 16
+            },
+            {
+              id: "walkup",
+              title: "Walk-up bass",
+              text: "Four or more bass notes that keep rising in pitch from left to right.",
+              check: (c) => {
+                const b = bassNotes(c);
+                return b.length >= 4 && b.every((e, i) => i === 0 || e.midi > b[i - 1].midi);
+              }
+            },
+            { id: "five", title: "Exactly five", text: "Exactly five drum hits, including a kick and a snare or clap.", check: (c) => hits(c) === 5 && cells(c, "kick").size > 0 && backbeatish(c) }
+          ]
+        }
+      ]);
+      CHALLENGES = Object.freeze(LEVELS.flatMap((l) => l.challenges));
+    }
+  });
+
+  // js/core/match.js
+  function cleanBest(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    for (const r of MATCH_ROUNDS) {
+      const v = raw[r.id];
+      if (Number.isInteger(v) && v >= 1 && v <= 3) out[r.id] = v;
+    }
+    return out;
+  }
+  var E8, FOUR, MATCH_LEVELS, MATCH_ROUNDS;
+  var init_match = __esm({
+    "js/core/match.js"() {
+      init_constants();
+      init_scoring();
+      E8 = [1, 3, 5, 7, 9, 11, 13, 15];
+      FOUR = [1, 5, 9, 13];
+      MATCH_LEVELS = Object.freeze([
+        { id: "warmup", title: "Warm-up ears", rounds: [
+          { id: "pulse", title: "The pulse", tempo: 100, lanes: { kick: FOUR } },
+          { id: "backbeat", title: "Kick and snare", tempo: 96, lanes: { kick: [1, 9], snare: [5, 13] } },
+          { id: "hats", title: "Add the hats", tempo: 96, lanes: { kick: [1, 9], snare: [5, 13], hatC: E8 } },
+          { id: "pickup", title: "The pickup kick", tempo: 90, lanes: { kick: [1, 8, 11], snare: [5, 13] } }
+        ] },
+        { id: "detective", title: "Groove detective", rounds: [
+          { id: "house", title: "Four on the floor", tempo: 122, lanes: { kick: FOUR, clap: [5, 13], hatO: [3, 7, 11, 15] } },
+          { id: "halftime", title: "Half-time", tempo: 140, lanes: { kick: [1, 12], snare: [9], hatC: E8 } },
+          { id: "clave", title: "Clave and kick", tempo: 100, lanes: { perc: CLAVE.son32, kick: [1, 9] }, sounds: { perc: "dtb.clave.v1" } },
+          { id: "dembow", title: "Dembow", tempo: 96, lanes: { kick: FOUR, snare: [4, 7, 12, 15] } }
+        ] },
+        { id: "master", title: "Master ears", rounds: [
+          { id: "funk", title: "Funk", tempo: 100, lanes: { kick: [1, 3, 8, 11], snare: [5, 10, 13], hatC: E8 } },
+          { id: "trap", title: "Trap hats", tempo: 140, lanes: { kick: [1, 8, 11], snare: [9], hatC: [1, 3, 5, 7, 9, 11, 13, 14, 15, 16] } },
+          { id: "afro", title: "Afro groove", tempo: 102, lanes: { kick: [1, 6, 9, 14], snare: [5, 13], perc: [3, 7, 11, 15] } },
+          { id: "rumba", title: "2-3 clave", tempo: 100, lanes: { perc: CLAVE.rumba23, kick: [1, 9], hatC: [3, 7, 11, 15] }, sounds: { perc: "dtb.clave.v1" } }
+        ] }
+      ]);
+      MATCH_ROUNDS = Object.freeze(MATCH_LEVELS.flatMap((l) => l.rounds.map((r) => ({ ...r, level: l.id }))));
+    }
+  });
+
+  // js/core/today.js
+  function todayExt(ws) {
+    const t = ws && ws.ext && ws.ext.today;
+    const ok = t && typeof t === "object" && !Array.isArray(t);
+    const last = ok && typeof t.last === "string" && dayNumber(t.last) !== null ? t.last : null;
+    const total = ok && Number.isInteger(t.total) && t.total >= 0 && t.total <= 1e5 ? t.total : 0;
+    return { last, total: last ? Math.max(total, 1) : total };
+  }
+  var evs, cells2, drums, bass, used, backbeat, percIs2, TODAY_PROMPTS, DAY_RE, dayNumber;
+  var init_today = __esm({
+    "js/core/today.js"() {
+      init_model();
+      init_scoring();
+      init_constants();
+      init_timeline();
+      evs = (c) => getPattern(c, c.main).events;
+      cells2 = (c, track2) => laneCells(getPattern(c, c.main), track2, SIXTEENTH);
+      drums = (c) => evs(c).filter((e) => DRUM_TRACKS.includes(e.track));
+      bass = (c) => evs(c).filter((e) => e.track === "bass");
+      used = (c) => new Set(evs(c).filter((e) => e.track === "bass" || DRUM_TRACKS.includes(e.track)).map((e) => e.track));
+      backbeat = (c) => cells2(c, "snare").size + cells2(c, "clap").size > 0;
+      percIs2 = (c, sound) => getTrack(c, "perc").sound === sound;
+      TODAY_PROMPTS = Object.freeze([
+        { id: "three", title: "Only three sounds", text: "Use exactly three sounds (drums or bass), nothing else.", check: (c) => used(c).size === 3 },
+        {
+          id: "swing90",
+          title: "90 BPM with swing",
+          text: "Tempo 88 to 92 BPM, swing 58% or more, and at least one hit on an in-between step.",
+          check: (c) => c.tempo >= 88 && c.tempo <= 92 && c.swing >= 58 && evs(c).some((e) => isSwungTick(e.on))
+        },
+        { id: "nokick", title: "No kick", text: "A groove with no kick at all: six or more drum hits, with a snare or clap.", check: (c) => cells2(c, "kick").size === 0 && drums(c).length >= 6 && backbeat(c) },
+        { id: "bassleads", title: "Bass leads", text: "Six or more bass notes and no more than six drum hits.", check: (c) => bass(c).length >= 6 && drums(c).length <= 6 },
+        { id: "fastlight", title: "Fast and light", text: "Tempo 130 BPM or faster, with 10 drum hits or fewer (at least one).", check: (c) => c.tempo >= 130 && drums(c).length >= 1 && drums(c).length <= 10 },
+        { id: "slowjam", title: "Slow jam", text: "Tempo 75 BPM or slower, with a kick and a snare or clap.", check: (c) => c.tempo <= 75 && cells2(c, "kick").size > 0 && backbeat(c) },
+        { id: "hats16", title: "Sixteen hats", text: "Closed hats on all 16 steps, at 100 BPM or slower.", check: (c) => cells2(c, "hatC").size === 16 && c.tempo <= 100 },
+        { id: "claveday", title: "Clave day", text: "Set percussion to Clave, play three or more clave hits, and keep a kick.", check: (c) => percIs2(c, "dtb.clave.v1") && cells2(c, "perc").size >= 3 && cells2(c, "kick").size > 0 },
+        { id: "cowbass", title: "Cowbell and bass", text: "Set percussion to Cowbell with two or more hits, plus two or more bass notes.", check: (c) => percIs2(c, "dtb.cowbell.v1") && cells2(c, "perc").size >= 2 && bass(c).length >= 2 },
+        { id: "fronthalf", title: "Front-loaded", text: "Five or more drum hits, all in the first half of the bar (steps 1 to 8).", check: (c) => drums(c).length >= 5 && drums(c).every((e) => e.on < 8 * SIXTEENTH) },
+        { id: "between", title: "In-betweens", text: "Four or more drum hits on in-between steps (2, 4, 6 \u2026 16).", check: (c) => drums(c).filter((e) => isSwungTick(e.on)).length >= 4 },
+        { id: "clapback", title: "Clap back", text: "Claps on steps 5 and 13, and no snare.", check: (c) => cells2(c, "clap").has("5") && cells2(c, "clap").has("13") && cells2(c, "snare").size === 0 },
+        { id: "seven", title: "Lucky seven", text: "Exactly seven drum hits, plus at least one bass note.", check: (c) => drums(c).length === 7 && bass(c).length >= 1 },
+        { id: "openup", title: "Open up", text: "Open hats on three or more steps, and no closed hats.", check: (c) => cells2(c, "hatO").size >= 3 && cells2(c, "hatC").size === 0 }
+      ]);
+      DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+      dayNumber = (key) => {
+        const m = DAY_RE.exec(key);
+        return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) : null;
+      };
+    }
+  });
+
+  // js/core/build.js
+  function patternFromSpec(spec, id) {
+    const meter2 = spec.meter ? { num: spec.meter[0], den: spec.meter[1] } : { num: 4, den: 4 };
+    const bars = spec.bars || 1;
+    const grid = spec.grid || SIXTEENTH;
+    const bt = barTicks(meter2);
+    const events = [];
+    const vel = spec.vel || {};
+    for (const [track2, steps2] of Object.entries(spec.lanes || {})) {
+      if (!DRUM_TRACKS.includes(track2)) throw new Error(`lane ${track2} is not a drum lane`);
+      for (const s2 of steps2) {
+        const v = vel[track2] && vel[track2][s2] ? vel[track2][s2] : 100;
+        events.push({ track: track2, on: (s2 - 1) * grid, gate: grid, vel: v });
+      }
+    }
+    const bassGrid = spec.bassGrid || grid;
+    for (const [s2, midi, len] of spec.bass || []) events.push({ track: "bass", on: (s2 - 1) * bassGrid, gate: (len || 1) * bassGrid, vel: 100, midi });
+    const melGrid = spec.melodyGrid || EIGHTH;
+    for (const [s2, midi, len] of spec.melody || []) events.push({ track: "melody", on: (s2 - 1) * melGrid, gate: (len || 1) * melGrid, vel: 100, midi });
+    (spec.chords || []).forEach((name, bar) => {
+      if (!name) return;
+      for (const midi of CHORDS[name].voicing) events.push({ track: "harmony", on: bar * bt, gate: bt, vel: 90, midi });
+    });
+    const stabGrid = spec.stabGrid || grid;
+    for (const [s2, name] of spec.stabs || []) {
+      for (const midi of CHORDS[name].voicing) events.push({ track: "harmony", on: (s2 - 1) * stabGrid, gate: stabGrid, vel: 85, midi });
+    }
+    return { id, meter: meter2, bars, events };
+  }
+  function applyTrackSpec(tracks, spec) {
+    return tracks.map((t) => {
+      const out = { ...t };
+      if (spec.sounds && spec.sounds[t.id]) out.sound = spec.sounds[t.id];
+      if (spec.params && spec.params[t.id]) out.params = { ...spec.params[t.id] };
+      if (spec.levels && spec.levels[t.id] !== void 0) out.level = spec.levels[t.id];
+      if (spec.pans && spec.pans[t.id] !== void 0) out.pan = spec.pans[t.id];
+      if (spec.mute && spec.mute.includes(t.id)) out.mute = true;
+      return out;
+    });
+  }
+  function buildCreation(spec, options = {}) {
+    const { seed, random = defaultRandom, existingNames = [], origin } = options;
+    const pid = (key) => seed ? seededId("p_", 12, `${seed}/${key}`) : newPatternId(random);
+    const sid = (k) => seed ? seededId("s_", 8, `${seed}/s${k}`) : newSectionId(random);
+    let patterns;
+    let keyToId = {};
+    if (spec.patterns) {
+      patterns = Object.entries(spec.patterns).map(([key, ps]) => {
+        keyToId[key] = pid(key);
+        return patternFromSpec(ps, keyToId[key]);
+      });
+    } else {
+      keyToId.main = pid("main");
+      patterns = [patternFromSpec(spec, keyToId.main)];
+    }
+    const sections = (spec.sections || []).map(([key, repeats, role], k) => ({ id: sid(k), pattern: keyToId[key], repeats, role }));
+    const name = seed ? { list: 1, a: parseInt(seededId("", 2, seed + "/a"), 36) % 64, n: parseInt(seededId("", 2, seed + "/n"), 36) % 64, num: 1 } : generateName(existingNames, random);
+    return {
+      id: seed ? seededId("c_", 16, seed) : newCreationId(random),
+      revision: 1,
+      name,
+      origin: origin ? { ...origin } : { kind: seed ? "example" : "lesson" },
+      tempo: spec.tempo || 96,
+      swing: spec.swing || 50,
+      tracks: applyTrackSpec(defaultTracks(), spec),
+      patterns,
+      main: spec.main ? keyToId[spec.main] : patterns[0].id,
+      sections
+    };
+  }
+  var init_build = __esm({
+    "js/core/build.js"() {
+      init_constants();
+      init_model();
+      init_ids();
+      init_names();
+      init_music();
+    }
+  });
+
+  // js/core/dub.js
+  var PARTS, SKANK, dubDone;
+  var init_dub = __esm({
+    "js/core/dub.js"() {
+      init_build();
+      init_constants();
+      PARTS = Object.freeze([
+        { id: "drums", label: "Drums" },
+        { id: "bass", label: "Bass" },
+        { id: "skank", label: "Skank (offbeat chords)" },
+        { id: "melody", label: "Melody" }
+      ]);
+      SKANK = [3, 7, 11, 15].map((s2) => [s2, "Am"]);
+      dubDone = (ws) => !!(ws && ws.ext && ws.ext.dub && typeof ws.ext.dub === "object" && ws.ext.dub.done === true);
+    }
+  });
+
+  // js/core/gold.js
+  function finishes(ws) {
+    const ids = /* @__PURE__ */ new Set();
+    for (const r of ws && ws.progress && ws.progress.steps || []) if (r && r.done) ids.add(`step:${r.ref}`);
+    for (const id of cleanMet(ext(ws, "machine").met)) ids.add(`challenge:${id}`);
+    for (const [id, stars] of Object.entries(cleanBest(ext(ws, "match").best))) if (stars > 0) ids.add(`match:${id}`);
+    if (todayExt(ws).total) ids.add(`today:${todayExt(ws).total}`);
+    for (const id of strings(ext(ws, "studio").met)) ids.add(`session:${id}`);
+    for (const id of strings(ext(ws, "mix").done)) ids.add(`mission:${id}`);
+    if (dubDone(ws)) ids.add("dub");
+    return ids;
+  }
+  function goldExt(ws) {
+    const g = ext(ws, "gold");
+    return { n: Number.isInteger(g.n) && g.n >= 0 && g.n <= 1e5 ? g.n : 0, found: g.found === true };
+  }
+  function withGoldRolls(prev, next, random = Math.random) {
+    const g = goldExt(next);
+    if (g.found) return next;
+    const before = finishes(prev);
+    let n = g.n;
+    let found = false;
+    for (const id of finishes(next)) {
+      if (before.has(id)) continue;
+      n++;
+      if (n >= GOLD_BY || random() < GOLD_CHANCE) {
+        found = true;
+        break;
+      }
+    }
+    if (n === g.n) return next;
+    return { ...next, ext: { ...next.ext || {}, gold: found ? { n, found: true } : { n } } };
+  }
+  var GOLD_CHANCE, GOLD_BY, ext, strings, goldFound;
+  var init_gold = __esm({
+    "js/core/gold.js"() {
+      init_challenges();
+      init_match();
+      init_today();
+      init_dub();
+      GOLD_CHANCE = 0.05;
+      GOLD_BY = 10;
+      ext = (ws, key) => ws && ws.ext && ws.ext[key] && typeof ws.ext[key] === "object" && !Array.isArray(ws.ext[key]) ? ws.ext[key] : {};
+      strings = (raw) => Array.isArray(raw) ? raw.filter((s2) => typeof s2 === "string") : [];
+      goldFound = (ws) => goldExt(ws).found;
     }
   });
 
@@ -2428,97 +2910,6 @@
     }
   });
 
-  // js/core/timeline.js
-  function secPerTick(tempo) {
-    return 60 / (tempo * PPQ);
-  }
-  function swingDelaySec(tempo, swingPercent) {
-    return (2 * (swingPercent / 100) - 1) * SIXTEENTH * secPerTick(tempo);
-  }
-  function sequenceFor(c, scope2, patternId, loops) {
-    const byId = new Map(c.patterns.map((p) => [p.id, p]));
-    const seq = [];
-    if (scope2 === "arrangement" && c.sections.length) {
-      c.sections.forEach((s2, si) => {
-        for (let r = 0; r < s2.repeats; r++) seq.push({ pattern: byId.get(s2.pattern), section: si, repeat: r });
-      });
-    } else {
-      const p = byId.get(patternId || c.main);
-      for (let r = 0; r < loops; r++) seq.push({ pattern: p, section: -1, repeat: r });
-    }
-    return seq;
-  }
-  function buildTimeline(c, opts = {}) {
-    const { scope: scope2 = "pattern", patternId, loops = 1, solo = null, continueLoop = false } = opts;
-    const spt = secPerTick(c.tempo);
-    const swing = swingDelaySec(c.tempo, c.swing);
-    const tracks = Object.fromEntries(c.tracks.map((t) => [t.id, t]));
-    const seq = sequenceFor(c, scope2, patternId, loops);
-    const events = [];
-    const bars = [];
-    let tick = 0;
-    for (const item of seq) {
-      const p = item.pattern;
-      const bt = barTicks(p.meter);
-      for (let b = 0; b < p.bars; b++) {
-        bars.push({ t: (tick + b * bt) * spt, index: bars.length, patternId: p.id, section: item.section, meter: p.meter, ticks: bt, barInPattern: b });
-      }
-      for (const e of p.events) {
-        const tr = tracks[e.track];
-        if (solo ? e.track !== solo : tr.mute) continue;
-        if (tr.level <= 0) continue;
-        let t = (tick + e.on) * spt;
-        if (isSwungTick(e.on)) t += swing;
-        const ev = {
-          t,
-          dur: e.gate * spt,
-          sound: tr.sound,
-          params: resolveParams(tr.sound, tr.params),
-          vel: e.vel / 127,
-          track: e.track,
-          gain: tr.level,
-          pan: tr.pan
-        };
-        if (e.midi !== void 0) ev.midi = e.midi;
-        events.push(ev);
-      }
-      tick += patternTicks(p);
-    }
-    const musicEnd = tick * spt;
-    events.sort((a, b) => a.t - b.t || TRACK_ORDER[a.track] - TRACK_ORDER[b.track] || (a.midi ?? 0) - (b.midi ?? 0));
-    for (const track2 of MONO_TRACKS) {
-      const list = events.filter((e) => e.track === track2);
-      for (let i = 0; i < list.length; i++) {
-        const ev = list[i];
-        let nextT = i + 1 < list.length ? list[i + 1].t : null;
-        if (nextT === null && continueLoop && list.length) nextT = list[0].t + musicEnd;
-        if (nextT !== null && nextT < ev.t + ev.dur + releaseOf(ev.sound)) ev.cutAt = nextT;
-      }
-    }
-    let end = musicEnd;
-    for (const ev of events) {
-      const stop = ev.cutAt !== void 0 ? ev.cutAt + ENV.retriggerFade + ENV.stopPad : ev.t + voiceLength(ev.sound, ev.params, ev.dur);
-      ev.end = stop;
-      if (stop > end) end = stop;
-    }
-    return { events, musicEnd, end, tail: end - musicEnd, bars, secPerTick: spt, ticks: tick };
-  }
-  function barAt(timeline, sec) {
-    let lo = 0;
-    for (let i = 0; i < timeline.bars.length; i++) if (timeline.bars[i].t <= sec + 1e-9) lo = i;
-    return timeline.bars[lo] || null;
-  }
-  var TRACK_ORDER, isSwungTick;
-  var init_timeline = __esm({
-    "js/core/timeline.js"() {
-      init_constants();
-      init_sounds();
-      init_music();
-      TRACK_ORDER = Object.fromEntries(TRACK_IDS.map((t, i) => [t, i]));
-      isSwungTick = (on) => on % (2 * SIXTEENTH) === SIXTEENTH;
-    }
-  });
-
   // js/audio/engine.js
   var SCHED, AudioEngine, engine;
   var init_engine = __esm({
@@ -2801,9 +3192,10 @@
       }
     }
   }
-  function update(fn, { save = true } = {}) {
-    const next = fn(app.ws);
+  function update(fn, { save = true, reward = true } = {}) {
+    let next = fn(app.ws);
     if (!next || next === app.ws) return false;
+    if (reward) next = withGoldRolls(app.ws, next);
     app.ws = next;
     app.generation++;
     if (save) scheduleSave();
@@ -3060,6 +3452,7 @@
     "js/ui/app.js"() {
       init_constants();
       init_workspace();
+      init_gold();
       init_codes();
       init_store();
       init_adapter();
@@ -3097,86 +3490,6 @@
           if (isDirty() && canWrite() && !saving) saveNow();
         });
       }
-    }
-  });
-
-  // js/core/build.js
-  function patternFromSpec(spec, id) {
-    const meter2 = spec.meter ? { num: spec.meter[0], den: spec.meter[1] } : { num: 4, den: 4 };
-    const bars = spec.bars || 1;
-    const grid = spec.grid || SIXTEENTH;
-    const bt = barTicks(meter2);
-    const events = [];
-    const vel = spec.vel || {};
-    for (const [track2, steps2] of Object.entries(spec.lanes || {})) {
-      if (!DRUM_TRACKS.includes(track2)) throw new Error(`lane ${track2} is not a drum lane`);
-      for (const s2 of steps2) {
-        const v = vel[track2] && vel[track2][s2] ? vel[track2][s2] : 100;
-        events.push({ track: track2, on: (s2 - 1) * grid, gate: grid, vel: v });
-      }
-    }
-    const bassGrid = spec.bassGrid || grid;
-    for (const [s2, midi, len] of spec.bass || []) events.push({ track: "bass", on: (s2 - 1) * bassGrid, gate: (len || 1) * bassGrid, vel: 100, midi });
-    const melGrid = spec.melodyGrid || EIGHTH;
-    for (const [s2, midi, len] of spec.melody || []) events.push({ track: "melody", on: (s2 - 1) * melGrid, gate: (len || 1) * melGrid, vel: 100, midi });
-    (spec.chords || []).forEach((name, bar) => {
-      if (!name) return;
-      for (const midi of CHORDS[name].voicing) events.push({ track: "harmony", on: bar * bt, gate: bt, vel: 90, midi });
-    });
-    const stabGrid = spec.stabGrid || grid;
-    for (const [s2, name] of spec.stabs || []) {
-      for (const midi of CHORDS[name].voicing) events.push({ track: "harmony", on: (s2 - 1) * stabGrid, gate: stabGrid, vel: 85, midi });
-    }
-    return { id, meter: meter2, bars, events };
-  }
-  function applyTrackSpec(tracks, spec) {
-    return tracks.map((t) => {
-      const out = { ...t };
-      if (spec.sounds && spec.sounds[t.id]) out.sound = spec.sounds[t.id];
-      if (spec.params && spec.params[t.id]) out.params = { ...spec.params[t.id] };
-      if (spec.levels && spec.levels[t.id] !== void 0) out.level = spec.levels[t.id];
-      if (spec.pans && spec.pans[t.id] !== void 0) out.pan = spec.pans[t.id];
-      if (spec.mute && spec.mute.includes(t.id)) out.mute = true;
-      return out;
-    });
-  }
-  function buildCreation(spec, options = {}) {
-    const { seed, random = defaultRandom, existingNames = [], origin } = options;
-    const pid = (key) => seed ? seededId("p_", 12, `${seed}/${key}`) : newPatternId(random);
-    const sid = (k) => seed ? seededId("s_", 8, `${seed}/s${k}`) : newSectionId(random);
-    let patterns;
-    let keyToId = {};
-    if (spec.patterns) {
-      patterns = Object.entries(spec.patterns).map(([key, ps]) => {
-        keyToId[key] = pid(key);
-        return patternFromSpec(ps, keyToId[key]);
-      });
-    } else {
-      keyToId.main = pid("main");
-      patterns = [patternFromSpec(spec, keyToId.main)];
-    }
-    const sections = (spec.sections || []).map(([key, repeats, role], k) => ({ id: sid(k), pattern: keyToId[key], repeats, role }));
-    const name = seed ? { list: 1, a: parseInt(seededId("", 2, seed + "/a"), 36) % 64, n: parseInt(seededId("", 2, seed + "/n"), 36) % 64, num: 1 } : generateName(existingNames, random);
-    return {
-      id: seed ? seededId("c_", 16, seed) : newCreationId(random),
-      revision: 1,
-      name,
-      origin: origin ? { ...origin } : { kind: seed ? "example" : "lesson" },
-      tempo: spec.tempo || 96,
-      swing: spec.swing || 50,
-      tracks: applyTrackSpec(defaultTracks(), spec),
-      patterns,
-      main: spec.main ? keyToId[spec.main] : patterns[0].id,
-      sections
-    };
-  }
-  var init_build = __esm({
-    "js/core/build.js"() {
-      init_constants();
-      init_model();
-      init_ids();
-      init_names();
-      init_music();
     }
   });
 
@@ -3494,13 +3807,13 @@
     const done = new Set(met);
     return SESSION_IDS.filter((id) => after[id] && !before[id] && !done.has(id));
   }
-  var used, SESSIONS, SESSION_IDS;
+  var used2, SESSIONS, SESSION_IDS;
   var init_sessions = __esm({
     "js/studio/sessions.js"() {
       init_model();
       init_music();
       init_timeline();
-      used = (c) => (c.sections.length ? [...new Set(c.sections.map((s2) => s2.pattern))] : [c.main]).map((id) => getPattern(c, id)).filter(Boolean);
+      used2 = (c) => (c.sections.length ? [...new Set(c.sections.map((s2) => s2.pattern))] : [c.main]).map((id) => getPattern(c, id)).filter(Boolean);
       SESSIONS = Object.freeze([
         {
           id: "wide",
@@ -3514,7 +3827,7 @@
           title: "Drum fill",
           ask: "In the last bar of a pattern your song uses, put snare or clap hits on at least 4 different steps in the second half of the bar.",
           knobs: "A fill is a drum signal: something new is coming.",
-          check: (c) => used(c).some((p) => {
+          check: (c) => used2(c).some((p) => {
             const bt = barTicks(p.meter);
             const start2 = (p.bars - 1) * bt;
             const ons = new Set(p.events.filter((e) => (e.track === "snare" || e.track === "clap") && e.on >= start2 + bt / 2 && e.on < start2 + bt).map((e) => e.on));
@@ -3526,7 +3839,7 @@
           title: "Walking bass",
           ask: "Give one bar of bass at least 3 different notes.",
           knobs: "Bass can move, not just sit on the root. Take it for a walk.",
-          check: (c) => used(c).some((p) => {
+          check: (c) => used2(c).some((p) => {
             const bt = barTicks(p.meter);
             for (let b = 0; b < p.bars; b++) {
               const pitches = new Set(p.events.filter((e) => e.track === "bass" && e.on >= b * bt && e.on < (b + 1) * bt).map((e) => e.midi));
@@ -3568,7 +3881,7 @@
           check: (c) => {
             const mel = getTrack(c, "melody");
             const har = getTrack(c, "harmony");
-            const hasMelody = used(c).some((p) => p.events.some((e) => e.track === "melody"));
+            const hasMelody = used2(c).some((p) => p.events.some((e) => e.track === "melody"));
             return hasMelody && !mel.mute && Math.round(mel.level * 100) - Math.round(har.level * 100) >= 25;
           }
         },
@@ -3577,7 +3890,7 @@
           title: "Find the swing",
           ask: "Set swing to 60% or more, with some notes on the in-between sixteenths for it to move.",
           knobs: "Swing delays every second sixteenth a little. Same notes, looser feel.",
-          check: (c) => c.swing >= 60 && used(c).some((p) => p.events.some((e) => isSwungTick(e.on)))
+          check: (c) => c.swing >= 60 && used2(c).some((p) => p.events.some((e) => isSwungTick(e.on)))
         },
         {
           id: "radio",
@@ -3641,12 +3954,16 @@
     root.addEventListener("change", back);
   }
   var liveRegion = null;
+  var pending = [];
   function announce(msg) {
     if (!liveRegion) liveRegion = document.getElementById("announcer");
     if (!liveRegion) return;
+    pending.push(msg);
+    if (pending.length > 1) return;
     liveRegion.textContent = "";
     setTimeout(() => {
-      liveRegion.textContent = msg;
+      liveRegion.textContent = pending.join(" ");
+      pending = [];
     }, 30);
   }
   function button(label, onClick, props = {}) {
@@ -4224,7 +4541,7 @@
         h("p", { class: "small" }, "Copies its creations into your library. Creations with the same internal identity get new identities (references between them are updated). Your progress and settings stay as they are."),
         button(`Add ${incoming.creations.length} creation${incoming.creations.length === 1 ? "" : "s"}`, () => {
           const res = addCreationsFrom(app.ws, incoming.creations, defaultRandom);
-          update(() => res.workspace);
+          update(() => res.workspace, { reward: false });
           preview2.replaceChildren(h("p", { class: "note ok" }, `Added ${res.added.length} creation${res.added.length === 1 ? "" : "s"}${res.remapped ? ` (${res.remapped} given new identities)` : ""}.`));
           input.value = "";
         }, { class: "btn", "data-action": "import-add" }),
@@ -4245,7 +4562,7 @@
         button("Replace this workspace\u2026", async () => {
           const ok = await confirmDialog({ title: "Replace this workspace?", body: "Everything listed above will change. This cannot be undone unless you downloaded your current workspace.", confirmLabel: "Replace", danger: true });
           if (!ok) return;
-          update(() => ({ ...incoming, commit: app.ws.commit }));
+          update(() => ({ ...incoming, commit: app.ws.commit }), { reward: false });
           preview2.replaceChildren(h("p", { class: "note ok" }, "Workspace replaced."));
           input.value = "";
         }, { class: "btn danger", "data-action": "import-replace" })
@@ -5434,8 +5751,8 @@
         );
         for (let i = 0; i < n; i++) {
           const step = offset + i;
-          const evs = map.get(step) || [];
-          const on = evs.some((e) => e.midi === midi);
+          const evs2 = map.get(step) || [];
+          const on = evs2.some((e) => e.midi === midi);
           const isHint = hint && hint() && hint().step === step + 1 && hint().midi === midi;
           row.append(h("button", {
             type: "button",
@@ -5777,8 +6094,8 @@
     }
     function selectedBassPitch() {
       if (state.bassMode === "pitch" && state.bassSelected !== null) {
-        const evs = laneMap(pattern(), "bass", opts.stepTicks).get(state.bassSelected + state.bar * stepsPerBar());
-        if (evs && evs.length) return evs[0].midi;
+        const evs2 = laneMap(pattern(), "bass", opts.stepTicks).get(state.bassSelected + state.bar * stepsPerBar());
+        if (evs2 && evs2.length) return evs2[0].midi;
       }
       return state.bassBrush;
     }
@@ -5805,26 +6122,26 @@
       const editable = ln.editable !== false;
       const label = ln.kind === "chord" ? opts.chordLabel || "Chords" : TRACK_LABELS[ln.track];
       const tr = getTrack(opts.getCreation(), ln.track === "chord" ? "harmony" : ln.track);
-      const cells = [];
+      const cells3 = [];
       const beat = beatEvery();
       for (let i = 0; i < n; i++) {
         const step = offset + i;
-        const evs = map.get(step) || [];
-        const on = evs.length > 0;
+        const evs2 = map.get(step) || [];
+        const on = evs2.length > 0;
         let text = "";
         let desc = on ? "on" : "off";
         if (ln.kind === "bass" && on) {
-          text = midiName(evs[0].midi);
-          desc = midiName(evs[0].midi);
+          text = midiName(evs2[0].midi);
+          desc = midiName(evs2[0].midi);
         }
         if (ln.kind === "chord" && on) {
-          const nm = recognizeChord(evs.map((e) => e.midi));
+          const nm = recognizeChord(evs2.map((e) => e.midi));
           text = nm || "\u266A";
           desc = nm ? `${nm} chord` : "custom chord";
         }
         if (opts.velocity && on && ln.kind === "drum") {
-          text = velLabel(evs[0].vel)[0].toUpperCase();
-          desc = `on, ${velLabel(evs[0].vel)}`;
+          text = velLabel(evs2[0].vel)[0].toUpperCase();
+          desc = `on, ${velLabel(evs2[0].vel)}`;
         }
         const selected = ln.kind === "bass" && state.bassMode === "pitch" && state.bassSelected === i || ln.kind === "chord" && state.chordMode === "set" && state.chordSelected === i;
         const isHint = opts.hint && opts.hint.track === ln.track && opts.hint.step === step + 1;
@@ -5836,9 +6153,9 @@
           selected ? "selected" : "",
           isHint ? "hint" : "",
           playBar === state.bar && playStep === i ? "now" : "",
-          opts.velocity && on ? `vel-${velLabel(evs[0].vel)}` : ""
+          opts.velocity && on ? `vel-${velLabel(evs2[0].vel)}` : ""
         ];
-        cells.push(h("button", {
+        cells3.push(h("button", {
           type: "button",
           class: cls,
           key: `cell-${ln.track}-${step}`,
@@ -5863,7 +6180,7 @@
           h("span", { class: "lane-name" }, label, editable ? "" : " (listen only)", tr && tr.mute ? " \u2014 muted" : ""),
           state.part === ln.track ? laneControls(ln) : null
         ),
-        h("div", { class: "cells", role: "group", "aria-label": `${label} steps`, style: { "--steps": String(n), "--cols-mid": String(n > 8 ? n / 2 : n), "--cols-narrow": String(n % 4 === 0 && n > 8 ? 4 : n > 8 ? n / 2 : n) } }, cells)
+        h("div", { class: "cells", role: "group", "aria-label": `${label} steps`, style: { "--steps": String(n), "--cols-mid": String(n > 8 ? n / 2 : n), "--cols-narrow": String(n % 4 === 0 && n > 8 ? 4 : n > 8 ? n / 2 : n) } }, cells3)
       );
     }
     function cellClick(ln, step, i, on) {
@@ -6296,29 +6613,7 @@
 
   // js/core/vibe.js
   init_model();
-
-  // js/core/scoring.js
-  function laneCells(pattern, track2, stepTicks, { pitched = false } = {}) {
-    const out = /* @__PURE__ */ new Set();
-    for (const e of pattern.events) {
-      if (e.track !== track2) continue;
-      if (e.on % stepTicks !== 0) {
-        out.add(`off:${e.on}${pitched ? ":" + e.midi : ""}`);
-        continue;
-      }
-      const step = e.on / stepTicks + 1;
-      out.add(pitched ? `${step}:${e.midi}` : `${step}`);
-    }
-    return out;
-  }
-  var CLAVE = Object.freeze({
-    son32: [1, 4, 7, 11, 13],
-    rumba32: [1, 4, 8, 11, 13],
-    son23: [3, 5, 9, 12, 15],
-    rumba23: [3, 5, 9, 12, 16]
-  });
-
-  // js/core/vibe.js
+  init_scoring();
   init_constants();
   init_timeline();
   var set = (c, track2) => {
@@ -6347,7 +6642,7 @@
     const hatO = set(c, "hatO");
     const perc = set(c, "perc");
     const p = getPattern(c, c.main);
-    const bass = p ? p.events.filter((e) => e.track === "bass") : [];
+    const bass2 = p ? p.events.filter((e) => e.track === "bass") : [];
     const kickOn = new Set(p ? p.events.filter((e) => e.track === "kick").map((e) => e.on) : []);
     const back = /* @__PURE__ */ new Set([...snare, ...clap]);
     const hats = /* @__PURE__ */ new Set([...hatC, ...hatO]);
@@ -6360,7 +6655,7 @@
       drive: hasAll(hats, [1, 3, 5, 7, 9, 11, 13, 15]),
       offhats: hasAll(hatO, [3, 7, 11, 15]),
       synco: steps(kick).some((n) => (n - 1) % 4 !== 0) || steps(back).some((n) => n % 2 === 0),
-      bassLock: bass.filter((e) => kickOn.has(e.on)).length >= 2,
+      bassLock: bass2.filter((e) => kickOn.has(e.on)).length >= 2,
       swing: c.swing >= 58 && hats.size >= 4 && swungHit,
       perc: perc.size >= 3
     };
@@ -6455,7 +6750,7 @@
     const meter2 = h("div", { class: "crowd-meter", role: "meter", "aria-label": "Crowd energy", "aria-valuemin": "0", "aria-valuemax": "100" }, bar);
     const mood = h("p", { class: "crowd-mood" });
     const say = h("p", { class: "crowd-say", "aria-live": "polite", "data-crowd-say": "" });
-    const has = h("ul", { class: "crowd-has", "aria-label": "What the crowd hears" });
+    const has2 = h("ul", { class: "crowd-has", "aria-label": "What the crowd hears" });
     const ideaText = h("span", { "data-crowd-idea": "" });
     const showMe = apply ? button(
       "Show me",
@@ -6479,7 +6774,7 @@
       meter2,
       mood,
       say,
-      has,
+      has2,
       compare,
       idea
     );
@@ -6500,7 +6795,7 @@
         const s2 = describeChange(lastReading, r);
         if (s2) say.textContent = `${host}: ${s2}`;
       } else say.textContent = `${host}: Change a step and watch the crowd react to what you put in the beat.`;
-      fill(has, ...r.list.map((id) => h("li", null, "\u2713 ", LABEL[id])));
+      fill(has2, ...r.list.map((id) => h("li", null, "\u2713 ", LABEL[id])));
       ideaText.textContent = nextIdea(r);
       if (showMe) showMe.hidden = !ideaId(r);
       lastReading = r;
@@ -6517,7 +6812,7 @@
     "Solo a part to hear it alone. Solo is only for listening. It is not saved.",
     "The sessions at the bottom are small jobs that make a big difference. Try one."
   ];
-  var PARTS = [["drums", "Drums", "kick"], ["bass", "Bass", "bass"], ["harmony", "Chords", "harmony"], ["melody", "Melody", "melody"]];
+  var PARTS2 = [["drums", "Drums", "kick"], ["bass", "Bass", "bass"], ["harmony", "Chords", "harmony"], ["melody", "Melody", "melody"]];
   function notFound(main) {
     main.append(h("article", null, h("h1", { tabindex: "-1" }, "Song not found"), h("p", null, "That song is not in your library."), h("a", { class: "btn", href: "#/songs" }, "Go to songs")));
   }
@@ -6765,7 +7060,7 @@
       const c = cur();
       const s2 = selSection();
       editorHead.replaceChildren(h("h2", null, s2 ? `Edit: ${ROLE_LABELS[s2.role]} (pattern ${patternLetter(c, s2.pattern)})` : `Edit: pattern ${patternLetter(c, c.main)}`));
-      partPicker.replaceChildren(...PARTS.map(([part, label, lane]) => h("button", {
+      partPicker.replaceChildren(...PARTS2.map(([part, label, lane]) => h("button", {
         type: "button",
         role: "radio",
         class: ["chip", `lane-${lane}`],
@@ -7117,12 +7412,12 @@
   init_model();
   init_sounds();
   init_constants();
-  var E8 = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31];
+  var E82 = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31];
   var BASE = {
     tempo: 100,
     bars: 2,
     chords: ["Am", "F"],
-    lanes: { kick: [1, 11, 17, 27], snare: [5, 13, 21, 29], hatC: E8, hatO: [15, 31] },
+    lanes: { kick: [1, 11, 17, 27], snare: [5, 13, 21, 29], hatC: E82, hatO: [15, 31] },
     bass: [[1, 45, 2], [7, 45, 1], [11, 48, 2], [17, 41, 2], [23, 41, 1], [27, 43, 2]],
     melody: [[1, 69, 2], [3, 72, 1], [4, 71, 1], [5, 69, 2], [9, 65, 2], [11, 67, 1], [13, 69, 3]]
   };
@@ -7226,8 +7521,8 @@
   init_build();
   init_model();
   var RUN_LENGTH = 5;
-  var E82 = [1, 3, 5, 7, 9, 11, 13, 15];
-  var PARTS2 = { kick: "Kick", snare: "Snare", hatC: "Hats" };
+  var E83 = [1, 3, 5, 7, 9, 11, 13, 15];
+  var PARTS3 = { kick: "Kick", snare: "Snare", hatC: "Hats" };
   var BASE_GAIN = 0.45;
   var gain = (dB) => Math.pow(10, dB / 20);
   var EAR_KINDS = Object.freeze([
@@ -7237,7 +7532,7 @@
   ]);
   var kindById = (id) => EAR_KINDS.find((k) => k.id === id) || null;
   function clip(seed, { boost = {}, all = 0, hatPan = 0 } = {}) {
-    const lanes = { kick: [1, 9, 11], snare: [5, 13], hatC: E82 };
+    const lanes = { kick: [1, 9, 11], snare: [5, 13], hatC: E83 };
     const levels = {};
     for (const t of [...Object.keys(lanes), "bass"]) levels[t] = Math.min(1, DEFAULT_LEVELS[t] * BASE_GAIN * gain(all + (boost[t] || 0)));
     return buildCreation({ tempo: 100, lanes, bass: [[1, 45, 2], [9, 41, 2]], levels, pans: { hatC: hatPan } }, { seed });
@@ -7268,13 +7563,13 @@
         why: answer2 === "center" ? "The hats were in the center." : `The hats were ${amt}% ${answer2}.`
       };
     }
-    const answer = pick(Object.keys(PARTS2));
+    const answer = pick(Object.keys(PARTS3));
     return {
       amt,
       answer,
-      choices: Object.entries(PARTS2),
+      choices: Object.entries(PARTS3),
       clips: [["A", clip(`${seed}/a`)], ["B", clip(`${seed}/b`, { boost: { [answer]: amt } })]],
-      why: `In B the ${PARTS2[answer].toLowerCase()} ${answer === "hatC" ? "were" : "was"} ${amt} dB louder.`
+      why: `In B the ${PARTS3[answer].toLowerCase()} ${answer === "hatC" ? "were" : "was"} ${amt} dB louder.`
     };
   }
   function cleanEars(raw) {
@@ -7328,7 +7623,7 @@
       mine = c;
       stamp++;
     } });
-    const used2 = [...new Set(getPattern(rough, rough.main).events.map((e) => e.track))];
+    const used3 = [...new Set(getPattern(rough, rough.main).events.map((e) => e.track))];
     const strips = h("div", { class: "strips mission-strips", "data-mission-strips": "" });
     const results = h("ul", { class: "mix-results", "data-mix-results": "" });
     const verdict = h("p", { class: "stars", "data-mix-verdict": "" });
@@ -7340,7 +7635,7 @@
     );
     function renderStrips() {
       const focused = document.activeElement && strips.contains(document.activeElement) ? document.activeElement.dataset.ctl : null;
-      fill(strips, ...used2.map((tid) => {
+      fill(strips, ...used3.map((tid) => {
         const t = getTrack(mine, tid);
         const name = TRACK_LABELS[tid];
         const pan = Math.round(t.pan * 100);
@@ -7684,6 +7979,20 @@
     });
   }
 
+  // js/ui/gold.js
+  init_app();
+  init_gold();
+  var GOLD_NEWS = "You found the golden record! It\u2019s on the Sound Cards page.";
+  function installGold() {
+    let found = goldFound(app.ws);
+    onChange((kind) => {
+      if (kind !== "ws" || found || !goldFound(app.ws)) return;
+      found = true;
+      toast(`\u2728 ${GOLD_NEWS}`);
+      announce(GOLD_NEWS);
+    });
+  }
+
   // js/studio/main.js
   async function start() {
     installPointerGuard();
@@ -7695,6 +8004,7 @@
     await boot();
     applySettings();
     installEarCare();
+    installGold();
     let conflictShown = false;
     onChange((kind) => {
       if (kind === "save" && app.save.status === "conflict" && !conflictShown) {

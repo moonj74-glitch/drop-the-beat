@@ -76,11 +76,16 @@ export function keepFocusIn(root) {
 }
 
 let liveRegion = null;
+let pending = [];
+// Messages announced together (e.g. "challenge met" and a reward in the same edit) are read
+// together; otherwise the last one would replace the others before a screen reader heard them.
 export function announce(msg) {
   if (!liveRegion) liveRegion = document.getElementById('announcer');
   if (!liveRegion) return;
+  pending.push(msg);
+  if (pending.length > 1) return;
   liveRegion.textContent = '';
-  setTimeout(() => { liveRegion.textContent = msg; }, 30);
+  setTimeout(() => { liveRegion.textContent = pending.join(' '); pending = []; }, 30);
 }
 
 export function button(label, onClick, props = {}) {
