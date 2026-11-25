@@ -87,9 +87,22 @@ export async function saveNow() {
   return result;
 }
 
+// After the first confirmed save, ask the browser once not to clear site storage under
+// pressure. Best effort: a refusal, an error or no support never affects saving.
+let persistAsked = false;
+function askPersist() {
+  if (persistAsked) return;
+  persistAsked = true;
+  try {
+    const p = globalThis.navigator && navigator.storage && navigator.storage.persist ? navigator.storage.persist() : null;
+    if (p && p.catch) p.catch(() => {});
+  } catch { /* unsupported or refused: saving carries on */ }
+}
+
 // Callers compare the explicit status. An older acknowledgement leaves newer edits dirty.
 function handleResult(r) {
   if (r.status === SAVE.SAVED) {
+    askPersist();
     app.savedGeneration = Math.max(app.savedGeneration, r.generation);
     app.save = { status: isDirty() ? 'dirty' : 'saved', reason: null, backup: r.backup, storedText: null };
   } else if (r.status === SAVE.NOT_WRITTEN) {

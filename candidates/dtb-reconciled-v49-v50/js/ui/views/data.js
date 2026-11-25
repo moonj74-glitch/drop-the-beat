@@ -105,6 +105,7 @@ export function dataView(main) {
     h('section', null, h('h2', null, 'Storage'),
       h('p', { 'data-mode': app.mode }, modeText),
       h('p', { class: 'small muted' }, 'Browser storage is handy but not permanent: clearing site data, private browsing or the browser itself can remove it. Download a workspace code to keep a backup.'),
+      h('p', { class: 'small muted', 'data-home-screen-note': '' }, 'On iPhone and iPad, the game added to the Home Screen keeps its own storage, separate from Safari: to move your work, export a workspace code in one and import it in the other. Safari can also clear a site’s saved data after you haven’t used the site for a while (the Home Screen version is exempt from that rule), so keep a workspace code as a backup.'),
       app.save.backup === 'FAILED' ? h('p', { class: 'note warn' }, 'The backup copy could not be written last time (the main save is reported separately).') : null,
       app.save.status === 'not-written' ? h('p', null, button('Retry saving', () => { retrySave(); location.hash = '#/data?r=' + Date.now(); }, { class: 'btn small', 'data-action': 'retry-save' })) : null,
       ...recovery),

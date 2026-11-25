@@ -315,6 +315,25 @@ test('settings: the volume and read-aloud labels follow their sliders', async ()
   await b.close();
 });
 
+test('device care: after the first save the browser is asked once to keep storage (a refusal changes nothing); Settings and Data explain the silent switch and Home Screen storage', async () => {
+  const b = await launch();
+  const page = await b.newPage();
+  // the browser refuses: saving must carry on regardless
+  await page.addInitScript(() => { window.__persistAsked = 0; if (navigator.storage) navigator.storage.persist = async () => { window.__persistAsked++; throw new Error('refused'); }; });
+  await open(page, `${srv.base}?test=1`);
+  assert.equal(await page.evaluate(() => window.__persistAsked), 0, 'not on arrival');
+  for (const step of [13, 14]) {
+    await page.click(`.cell[data-track="clap"][data-step="${step}"]`);
+    await page.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();
+  }
+  assert.equal(await page.evaluate(() => window.__persistAsked), 1, 'once, after the first confirmed save');
+  await go(page, '#/settings');
+  assert.match(await page.locator('[data-silent-note]').textContent(), /silent switch/);
+  await go(page, '#/data');
+  assert.match(await page.locator('[data-home-screen-note]').textContent(), /Home Screen/);
+  await b.close();
+});
+
 test('How to play: reachable from the footer, covers every part of the app', async () => {
   const b = await launch();
   const page = await b.newPage();

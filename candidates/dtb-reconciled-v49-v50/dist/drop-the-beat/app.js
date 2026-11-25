@@ -2867,8 +2867,19 @@
     again = false;
     return result;
   }
+  function askPersist() {
+    if (persistAsked) return;
+    persistAsked = true;
+    try {
+      const p = globalThis.navigator && navigator.storage && navigator.storage.persist ? navigator.storage.persist() : null;
+      if (p && p.catch) p.catch(() => {
+      });
+    } catch {
+    }
+  }
   function handleResult(r) {
     if (r.status === SAVE.SAVED) {
+      askPersist();
       app.savedGeneration = Math.max(app.savedGeneration, r.generation);
       app.save = { status: isDirty() ? "dirty" : "saved", reason: null, backup: r.backup, storedText: null };
     } else if (r.status === SAVE.NOT_WRITTEN) {
@@ -3061,7 +3072,7 @@
     }
     notify("mode");
   }
-  var AUTOSAVE_MS, app, saveTimer, saving, again, isDirty, inRecovery;
+  var AUTOSAVE_MS, app, saveTimer, saving, again, isDirty, persistAsked, inRecovery;
   var init_app = __esm({
     "js/ui/app.js"() {
       init_constants();
@@ -3096,6 +3107,7 @@
       saving = false;
       again = false;
       isDirty = () => app.generation > app.savedGeneration;
+      persistAsked = false;
       inRecovery = () => app.save.status === "unknown" || app.save.status === "conflict";
       if (typeof window !== "undefined") {
         window.addEventListener("pagehide", () => {
@@ -10066,6 +10078,7 @@
         h("h2", null, "Storage"),
         h("p", { "data-mode": app.mode }, modeText),
         h("p", { class: "small muted" }, "Browser storage is handy but not permanent: clearing site data, private browsing or the browser itself can remove it. Download a workspace code to keep a backup."),
+        h("p", { class: "small muted", "data-home-screen-note": "" }, "On iPhone and iPad, the game added to the Home Screen keeps its own storage, separate from Safari: to move your work, export a workspace code in one and import it in the other. Safari can also clear a site\u2019s saved data after you haven\u2019t used the site for a while (the Home Screen version is exempt from that rule), so keep a workspace code as a backup."),
         app.save.backup === "FAILED" ? h("p", { class: "note warn" }, "The backup copy could not be written last time (the main save is reported separately).") : null,
         app.save.status === "not-written" ? h("p", null, button("Retry saving", () => {
           retrySave();
@@ -10541,7 +10554,8 @@
             } }
           })
         ),
-        h("p", { class: "small muted" }, "This can lower the game\u2019s output but never raise it above full scale, and playback is limited to a \u22121 dBFS digital peak. That is a digital limit, not a promise about how loud headphones or speakers will be \u2014 keep your device volume comfortable.")
+        h("p", { class: "small muted" }, "This can lower the game\u2019s output but never raise it above full scale, and playback is limited to a \u22121 dBFS digital peak. That is a digital limit, not a promise about how loud headphones or speakers will be \u2014 keep your device volume comfortable."),
+        h("p", { class: "small muted", "data-silent-note": "" }, "No sound on an iPhone? On some iPhones the ring/silent switch can mute the game. Turn silent mode off, then turn the volume up slowly.")
       ),
       h(
         "fieldset",
