@@ -3403,11 +3403,13 @@
     let next = fn(app.ws);
     if (!next || next === app.ws) return false;
     if (reward) next = withGoldRolls(app.ws, next);
+    const found = reward && !goldFound(app.ws) && goldFound(next);
     app.ws = next;
     app.generation++;
     if (save) scheduleSave();
     else if (app.save.status === "saved") app.save = { ...app.save, status: "dirty" };
     notify("ws");
+    if (found) notify("gold");
     return true;
   }
   function canWrite() {
@@ -3483,7 +3485,10 @@
     if (!app.store) return null;
     const r = app.store.reconcile();
     if (r.resolved) {
-      if (r.status === SAVE.SAVED) app.savedGeneration = Math.max(app.savedGeneration, r.generation);
+      if (r.status === SAVE.SAVED) {
+        app.savedGeneration = Math.max(app.savedGeneration, r.generation);
+        askPersist();
+      }
       app.save = { status: isDirty() ? "dirty" : "saved", reason: null, backup: app.save.backup, storedText: null };
       notify("save");
       if (isDirty()) scheduleSave(100);
@@ -3521,6 +3526,7 @@
     const r = await app.store.recoverKeepMine(app.ws, captured, { seenStoredText: seen, allowUnpreservedDamage });
     if (r.status === SAVE.SAVED) {
       app.savedGeneration = Math.max(app.savedGeneration, r.generation);
+      askPersist();
       app.save = { status: isDirty() ? "dirty" : "saved", reason: null, backup: r.backup, storedText: null };
       notify("save");
       if (isDirty()) scheduleSave(100);
@@ -10664,7 +10670,7 @@
     const varSec = h("section", { "aria-labelledby": "lagos-var-h", "data-lagos-step": "variation" });
     let answerHeard = false;
     const p = workbench(blankCreation("practice"), ["clap"], "Play my answer");
-    const pFb = h("div", { class: "feedback", "aria-live": "polite", "data-lagos-practice": "" });
+    const pFb = h("div", { class: "feedback", "data-lagos-practice": "" });
     const pCheck = button("Try my answer", () => {
       if (!answerHeard) return;
       const cmp = practiceCheck(p.pattern());
@@ -10691,6 +10697,9 @@
     });
     let bothHeard = false;
     const s2 = workbench(blankCreation("mine"), ["perc", "clap"], "Play my groove");
+    s2.doc.onChange(() => {
+      result.textContent = "";
+    });
     const sFb = h("div", { class: "feedback", "aria-live": "polite", "data-lagos-feedback": "" });
     const result = h("p", { class: "stars", "data-lagos-stars": "" });
     const sCheck = button("Check both layers", check, { class: "btn primary", "data-action": "lagos-check", disabled: true });
@@ -10764,11 +10773,15 @@
       );
       renderHints();
     }
-    const vStatus = h("p", { class: "stars", "aria-live": "polite", "data-lagos-status": saved().done ? "done" : "open" });
+    const vStatus = h("p", { class: "stars", "data-lagos-status": saved().done ? "done" : "open" });
     const v = workbench(fullCreation(), ["perc", "clap"], "Play my variation", () => {
       if (saved().done) return;
       if (!isVariation(v.pattern())) {
-        vStatus.textContent = "That is still the original. Change at least one hit, then play it again.";
+        const same = "That is still the original. Change at least one hit, then play it again.";
+        if (vStatus.textContent !== same) {
+          vStatus.textContent = same;
+          announce(same);
+        }
         return;
       }
       update((ws) => withLagos(ws, { done: true }));
@@ -11293,13 +11306,10 @@
 
   // js/ui/gold.js
   init_app();
-  init_gold();
   var GOLD_NEWS = "You found the golden record! It\u2019s on the Sound Cards page.";
   function installGold() {
-    let found = goldFound(app.ws);
     onChange((kind) => {
-      if (kind !== "ws" || found || !goldFound(app.ws)) return;
-      found = true;
+      if (kind !== "gold") return;
       toast(`\u2728 ${GOLD_NEWS}`);
       announce(GOLD_NEWS);
     });

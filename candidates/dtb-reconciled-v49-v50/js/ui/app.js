@@ -1,7 +1,7 @@
 // Application state: the in-memory workspace, edit generations, autosave and storage mode.
 import { SAVE } from '../core/constants.js';
 import { newWorkspace } from '../core/workspace.js';
-import { withGoldRolls } from '../core/gold.js';
+import { withGoldRolls, goldFound } from '../core/gold.js';
 import { encodeCode } from '../core/codes.js';
 import { Store } from '../storage/store.js';
 import { openBrowserStorage, legacyKeysPresent } from '../storage/adapter.js';
@@ -49,11 +49,13 @@ export function update(fn, { save = true, reward = true } = {}) {
   let next = fn(app.ws);
   if (!next || next === app.ws) return false;
   if (reward) next = withGoldRolls(app.ws, next);
+  const found = reward && !goldFound(app.ws) && goldFound(next); // only a roll is news, never an import
   app.ws = next;
   app.generation++;
   if (save) scheduleSave();
   else if (app.save.status === 'saved') app.save = { ...app.save, status: 'dirty' };
   notify('ws');
+  if (found) notify('gold');
   return true;
 }
 
@@ -131,7 +133,7 @@ export function reconcile() {
   if (!app.store) return null;
   const r = app.store.reconcile();
   if (r.resolved) {
-    if (r.status === SAVE.SAVED) app.savedGeneration = Math.max(app.savedGeneration, r.generation);
+    if (r.status === SAVE.SAVED) { app.savedGeneration = Math.max(app.savedGeneration, r.generation); askPersist(); }
     app.save = { status: isDirty() ? 'dirty' : 'saved', reason: null, backup: app.save.backup, storedText: null };
     notify('save');
     if (isDirty()) scheduleSave(100);
@@ -178,6 +180,7 @@ export async function keepMyVersion({ allowUnpreservedDamage = false } = {}) {
   const r = await app.store.recoverKeepMine(app.ws, captured, { seenStoredText: seen, allowUnpreservedDamage });
   if (r.status === SAVE.SAVED) {
     app.savedGeneration = Math.max(app.savedGeneration, r.generation);
+    askPersist();
     app.save = { status: isDirty() ? 'dirty' : 'saved', reason: null, backup: r.backup, storedText: null };
     notify('save');
     if (isDirty()) scheduleSave(100);

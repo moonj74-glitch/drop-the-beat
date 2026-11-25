@@ -3219,11 +3219,13 @@
     let next = fn(app.ws);
     if (!next || next === app.ws) return false;
     if (reward) next = withGoldRolls(app.ws, next);
+    const found = reward && !goldFound(app.ws) && goldFound(next);
     app.ws = next;
     app.generation++;
     if (save) scheduleSave();
     else if (app.save.status === "saved") app.save = { ...app.save, status: "dirty" };
     notify("ws");
+    if (found) notify("gold");
     return true;
   }
   function canWrite() {
@@ -3299,7 +3301,10 @@
     if (!app.store) return null;
     const r = app.store.reconcile();
     if (r.resolved) {
-      if (r.status === SAVE.SAVED) app.savedGeneration = Math.max(app.savedGeneration, r.generation);
+      if (r.status === SAVE.SAVED) {
+        app.savedGeneration = Math.max(app.savedGeneration, r.generation);
+        askPersist();
+      }
       app.save = { status: isDirty() ? "dirty" : "saved", reason: null, backup: app.save.backup, storedText: null };
       notify("save");
       if (isDirty()) scheduleSave(100);
@@ -3337,6 +3342,7 @@
     const r = await app.store.recoverKeepMine(app.ws, captured, { seenStoredText: seen, allowUnpreservedDamage });
     if (r.status === SAVE.SAVED) {
       app.savedGeneration = Math.max(app.savedGeneration, r.generation);
+      askPersist();
       app.save = { status: isDirty() ? "dirty" : "saved", reason: null, backup: r.backup, storedText: null };
       notify("save");
       if (isDirty()) scheduleSave(100);
@@ -8018,13 +8024,10 @@
 
   // js/ui/gold.js
   init_app();
-  init_gold();
   var GOLD_NEWS = "You found the golden record! It\u2019s on the Sound Cards page.";
   function installGold() {
-    let found = goldFound(app.ws);
     onChange((kind) => {
-      if (kind !== "ws" || found || !goldFound(app.ws)) return;
-      found = true;
+      if (kind !== "gold") return;
       toast(`\u2728 ${GOLD_NEWS}`);
       announce(GOLD_NEWS);
     });

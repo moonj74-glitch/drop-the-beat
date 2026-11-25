@@ -38,7 +38,7 @@ test('the tenth finish brings the golden record: told once, on the Sound Cards p
   await ctx.close();
 });
 
-test('importing a workspace with finished work never rolls for the golden record', async () => {
+test('importing a workspace never rolls for, or announces, the golden record', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
@@ -46,7 +46,7 @@ test('importing a workspace with finished work never rolls for the golden record
   const code = await page.evaluate(() => {
     const m = window.__dtb.app_mod;
     const met = ['four', 'offbeat', 'swing', 'clave', 'lock', 'less', 'warmuptempo', 'backbeat'];
-    return m.workspaceCode({ ...m.app.ws, ext: { machine: { met } } });
+    return m.workspaceCode({ ...m.app.ws, ext: { machine: { met }, gold: { n: 3, found: true } } });
   });
   await go(page, '#/data');
   await page.locator('[data-import-code]').fill(code);
@@ -55,6 +55,9 @@ test('importing a workspace with finished work never rolls for the golden record
   await page.locator('dialog [data-confirm="yes"]').click();
   await page.locator('.note.ok', { hasText: 'Workspace replaced' }).waitFor();
   assert.equal((await page.evaluate(() => window.__dtb.app.ws.ext.machine.met)).length, 8);
-  assert.equal(await page.evaluate(() => (window.__dtb.app.ws.ext.gold || {}).n || 0), 0);
+  assert.deepEqual(await page.evaluate(() => window.__dtb.app.ws.ext.gold), { n: 3, found: true }, 'kept as imported, no roll');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.toast', { hasText: 'golden record' }).count(), 0, 'a restored golden record is not news');
+  assert.doesNotMatch(await page.locator('#announcer').textContent(), /golden record/);
   await ctx.close();
 });

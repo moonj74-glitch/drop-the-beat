@@ -47,7 +47,7 @@ export function lagosView(main) {
   // 2. Practice: the answer alone, never scored. Trying waits for hearing the answer.
   let answerHeard = false;
   const p = workbench(blankCreation('practice'), ['clap'], 'Play my answer');
-  const pFb = h('div', { class: 'feedback', 'aria-live': 'polite', 'data-lagos-practice': '' });
+  const pFb = h('div', { class: 'feedback', 'data-lagos-practice': '' }); // read out by announce(), once
   const pCheck = button('Try my answer', () => {
     if (!answerHeard) return;
     const cmp = practiceCheck(p.pattern());
@@ -63,6 +63,7 @@ export function lagosView(main) {
   // 3. Both layers, scored like Groove Match: hear them to the end first; each layer shown costs a star.
   let bothHeard = false;
   const s = workbench(blankCreation('mine'), ['perc', 'clap'], 'Play my groove');
+  s.doc.onChange(() => { result.textContent = ''; });
   const sFb = h('div', { class: 'feedback', 'aria-live': 'polite', 'data-lagos-feedback': '' });
   const result = h('p', { class: 'stars', 'data-lagos-stars': '' }); // read out by announce(), once
   const sCheck = button('Check both layers', check, { class: 'btn primary', 'data-action': 'lagos-check', disabled: true });
@@ -110,10 +111,14 @@ export function lagosView(main) {
   }
 
   // 4. Variation: start from the full pattern and change anything. Never judged; it counts once heard to the end.
-  const vStatus = h('p', { class: 'stars', 'aria-live': 'polite', 'data-lagos-status': saved().done ? 'done' : 'open' });
+  const vStatus = h('p', { class: 'stars', 'data-lagos-status': saved().done ? 'done' : 'open' }); // news goes through announce(), once
   const v = workbench(fullCreation(), ['perc', 'clap'], 'Play my variation', () => {
     if (saved().done) return;
-    if (!isVariation(v.pattern())) { vStatus.textContent = 'That is still the original. Change at least one hit, then play it again.'; return; }
+    if (!isVariation(v.pattern())) {
+      const same = 'That is still the original. Change at least one hit, then play it again.';
+      if (vStatus.textContent !== same) { vStatus.textContent = same; announce(same); }
+      return;
+    }
     update((ws) => withLagos(ws, { done: true }));
     vStatus.dataset.lagosStatus = 'done';
     vStatus.textContent = '★ Lagos bonus complete! You made your own call and response.';
