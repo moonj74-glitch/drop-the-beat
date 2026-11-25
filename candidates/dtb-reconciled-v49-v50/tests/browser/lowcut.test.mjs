@@ -181,3 +181,173 @@ test('audio: a cut track rings out cleanly, with no click and the same result ev
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });
+
+test('audio: at the 250 ms cleanup every low cut has rung out, at each cutoff, for sustained, retriggered, loop-boundary and stopped notes (measured)', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  const w = watch(page);
+  await open(page, `${srv.base}?test=1`);
+  const rows = await page.evaluate(async () => {
+    const { build, timeline, graph } = window.__dtb;
+    const TAIL = 0.25; // the live cleanup delay in graph.js
+    const db = (x) => (x > 0 ? 20 * Math.log10(x) : -Infinity);
+    // Offline renders keep filter nodes connected, so the signal after a note ends is exactly
+    // what live playback would still be sending when it disconnects them.
+    async function measure(c, { loops = 1, continueLoop = false, stopAt = null } = {}) {
+      const tl = timeline.buildTimeline(c, { loops, continueLoop });
+      const quiet = stopAt !== null ? stopAt + 0.015 : Math.max(...tl.events.map((e) => e.end));
+      const octx = new OfflineAudioContext(1, Math.ceil((quiet + TAIL + 0.2) * 44100), 44100);
+      const g = graph.createGraph(octx, {});
+      for (const ev of tl.events) g.playEvent(ev, ev.t);
+      if (stopAt !== null) g.stopAll(stopAt);
+      const x = (await octx.startRendering()).getChannelData(0);
+      let peak = 0;
+      let after = 0;
+      let soon = 0; // 5–20 ms after the note: proves this probe can see a filter tail at all
+      const i0 = Math.floor((quiet + TAIL) * 44100);
+      const s0 = Math.floor((quiet + 0.005) * 44100);
+      const s1 = Math.floor((quiet + 0.02) * 44100);
+      for (let i = 0; i < x.length; i++) { peak = Math.max(peak, Math.abs(x[i])); if (i >= i0) after = Math.max(after, Math.abs(x[i])); if (i >= s0 && i < s1) soon = Math.max(soon, Math.abs(x[i])); }
+      return { peakDb: db(peak), residualDb: db(after) - db(peak), soonDb: db(soon) - db(peak) };
+    }
+    const low = 36; // the lowest bass note the game offers (C2, about 65 Hz)
+    const cases = {
+      sustained: { bass: [[1, low, 16]] },
+      retriggered: { bass: [[1, low], [2, low], [3, 38], [4, low]] },
+      loopBoundary: { bass: [[1, low], [16, low]] },
+      stopped: { bass: [[1, low, 16]] },
+    };
+    const out = [];
+    for (const hz of [40, 80, 120]) {
+      for (const [name, spec] of Object.entries(cases)) {
+        const c0 = build.buildCreation({ tempo: 100, ...spec }, { seed: `lc/${name}` });
+        const c = { ...c0, ext: { studio: { v: 1, hpf: { bass: hz } } } };
+        const m = await measure(c, name === 'loopBoundary' ? { continueLoop: true } : name === 'stopped' ? { stopAt: 0.4 } : {});
+        out.push({ hz, name, ...m });
+      }
+    }
+    return out;
+  });
+  console.log('low-cut dB re note peak, 5–20 ms after / at 250 ms cleanup:', rows.map((r) => `${r.hz}Hz ${r.name} ${r.soonDb.toFixed(1)} / ${r.residualDb.toFixed(1)}`).join('; '));
+  assert.ok(rows.some((r) => r.soonDb > -80), 'the probe does see filter tails right after a note');
+  for (const r of rows) assert.ok(r.residualDb < -80, `${r.hz} Hz ${r.name}: ${r.residualDb.toFixed(1)} dB left at cleanup`);
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});
+
+test('live: after Stop every low-cut filter is disconnected; none build up over loops', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  const w = watch(page);
+  await open(page, `${srv.base}?test=1`);
+  const r = await page.evaluate(async () => {
+    const { engine, build, timeline } = window.__dtb;
+    const S = [1, 3, 5, 7, 9, 11, 13, 15];
+    const c0 = build.buildCreation({ tempo: 160, lanes: { kick: [1, 9], hatC: S }, bass: [[1, 36], [8, 38], [16, 36]] }, { seed: 'lc/live' });
+    const c = { ...c0, ext: { studio: { v: 1, hpf: { bass: 40, kick: 80, hatC: 120 } } } };
+    const src = (id) => ({ id, loop: true, build: () => timeline.buildTimeline(c, { loops: 1, continueLoop: true }) });
+    await engine.play(src('warm'));
+    engine.stop();
+    // Track only each note's low-cut node (voices make their own filters, freed with the note's gain).
+    const made = [];
+    const orig = engine.graph.playEvent;
+    engine.graph.playEvent = (ev, when) => {
+      const rec = orig(ev, when);
+      if (rec.hp) {
+        const m = { off: false };
+        const d = rec.hp.disconnect.bind(rec.hp);
+        rec.hp.disconnect = (...a) => { m.off = true; return d(...a); };
+        made.push(m);
+      }
+      return rec;
+    };
+    await engine.play(src('loops'));
+    await new Promise((res) => setTimeout(res, 3500)); // several loops at 160 BPM (1.5 s each)
+    const midway = { made: made.length, open: made.filter((m) => !m.off).length };
+    engine.stop();
+    await new Promise((res) => setTimeout(res, 700));
+    engine.graph.playEvent = orig;
+    return { midway, made: made.length, open: made.filter((m) => !m.off).length, active: engine.graph.activeCount() };
+  });
+  console.log('live low-cut nodes', JSON.stringify(r));
+  assert.ok(r.made >= 15, `low cuts were made for several loops (${r.made})`);
+  assert.ok(r.midway.open < r.midway.made, 'finished notes release their filters while playing');
+  assert.equal(r.active, 0, 'no voice left after Stop');
+  assert.equal(r.open, 0, 'every filter disconnected after Stop');
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});
+
+test('backup: a song with a low cut goes through the downloaded backup file, a fresh-profile restore and a reload; Compare is not in it; a bad import changes nothing', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  const w = watch(page);
+  await open(page, `${srv.base}studio.html?test=1`);
+  await go(page, '#/new');
+  await page.click('[data-mood="chill"] .mood-pick');
+  await page.click('[data-form="short"]');
+  await page.click('[data-action="write-song"]');
+  await page.waitForSelector('[data-desk]');
+  const id = await page.evaluate(() => location.hash.split('/')[2]);
+  await page.selectOption('[data-hpf="bass"]', '80');
+  await page.selectOption('[data-hpf="hatC"]', '120');
+  await page.click('[data-action="hpf-bypass"]'); // Compare on while saving: must not be stored
+  const want = await page.evaluate((x) => window.__dtb.app.ws.creations.find((c) => c.id === x).ext.studio, id);
+  assert.deepEqual(want.hpf, { bass: 80, hatC: 120 });
+  assert.equal(want.mood, 'chill', 'song tags kept');
+  await page.waitForFunction(() => document.querySelector('#save-status').dataset.save === 'saved', null, { timeout: 8000 });
+
+  await page.goto(`${srv.base}index.html?test=1#/data`);
+  await page.waitForSelector('html[data-ready="true"]');
+  const dl = page.waitForEvent('download');
+  await page.click('[data-action="download-workspace"]');
+  const file = await (await dl).path();
+  const { readFile } = await import('node:fs/promises');
+  const text = (await readFile(file, 'utf8')).trim();
+  const decoded = await page.evaluate(async (t) => {
+    const { decodeCode } = await import('./js/core/codes.js');
+    const r = decodeCode(t, { accept: ['W'] });
+    return { ok: r.ok, json: r.ok ? JSON.stringify(r.data) : r.message };
+  }, text);
+  assert.equal(decoded.ok, true, decoded.json);
+  assert.doesNotMatch(decoded.json, /bypass|Compare/i, 'the listening aid is never in a save');
+  assert.match(decoded.json, /"hpf":\{"bass":80,"hatC":120\}/);
+  await ctx.close();
+
+  const ctx2 = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  const p2 = await ctx2.newPage();
+  p2.setDefaultTimeout(15000);
+  const w2 = watch(p2);
+  await open(p2, `${srv.base}?test=1`);
+  await go(p2, '#/data');
+  await p2.locator('[data-import-code]').fill(text);
+  await p2.click('[data-action="preview-import"]');
+  await p2.click('[data-action="import-replace"]');
+  await p2.locator('dialog [data-confirm="yes"]').click();
+  await p2.locator('.note.ok', { hasText: 'Workspace replaced' }).waitFor();
+  const restored = () => p2.evaluate((x) => window.__dtb.app.ws.creations.find((c) => c.id === x)?.ext?.studio, id);
+  assert.deepEqual(await restored(), want, 'restored on a fresh profile');
+  await p2.waitForFunction(() => window.__dtb.app.save.status === 'saved');
+  await p2.reload();
+  await p2.waitForSelector('html[data-ready="true"]');
+  assert.deepEqual(await restored(), want, 'and after reload');
+  const cuts = await p2.evaluate((x) => {
+    const c = window.__dtb.app.ws.creations.find((s) => s.id === x);
+    return [...new Set(window.__dtb.timeline.buildTimeline(c, { scope: 'arrangement' }).events.filter((e) => e.hpf).map((e) => `${e.track}:${e.hpf}`))].sort();
+  }, id);
+  assert.deepEqual(cuts, ['bass:80', 'hatC:120'], 'the restored song plays with its low cuts');
+
+  const before = await p2.evaluate(() => JSON.stringify(window.__dtb.app.ws));
+  const broken = text.slice(0, 20) + (text[20] === 'A' ? 'B' : 'A') + text.slice(21);
+  await go(p2, '#/data');
+  await p2.locator('[data-import-code]').fill(broken);
+  await p2.click('[data-action="preview-import"]');
+  await p2.locator('[data-import-error]').waitFor();
+  assert.equal(await p2.evaluate(() => JSON.stringify(window.__dtb.app.ws)), before, 'an invalid import left everything as it was');
+  assert.deepEqual(w.errors, []);
+  assert.deepEqual(w2.errors, []);
+  await ctx2.close();
+});
