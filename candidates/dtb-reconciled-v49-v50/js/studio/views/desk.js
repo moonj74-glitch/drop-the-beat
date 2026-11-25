@@ -417,7 +417,7 @@ export function deskView(id, main) {
     h('section', { class: 'panel editor-panel' }, editorHead, partPicker, helpers, partArea),
     h('section', { class: 'panel mixer-panel', 'aria-labelledby': 'mx-h' }, h('h2', { id: 'mx-h' }, 'Mixing desk'),
       h('p', { class: 'small muted' }, 'Level, pan, mute and low cut are saved with the song. Solo and Compare are only listening aids and are never saved.'),
-      h('p', { class: 'small muted' }, 'Low cut takes away rumble below the frequency you pick (Hz) on that track only. Compare plays the song with every low cut off, so you can hear the difference.'),
+      h('p', { class: 'small muted' }, 'Low cut takes away rumble below the frequency you pick (Hz) on that track only. Compare plays the song with every low cut off, from the next loop or the next time you press Play, so you can hear the difference.'),
       bypassBtn, strips),
     h('section', { class: 'panel sessions-panel', 'aria-labelledby': 'ss-h' }, h('h2', { id: 'ss-h' }, 'Studio sessions'), sessionsBox,
       h('p', { class: 'small' }, h('a', { href: '#/sessions' }, 'All sessions')))));

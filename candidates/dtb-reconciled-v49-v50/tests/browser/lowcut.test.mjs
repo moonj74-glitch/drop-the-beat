@@ -148,3 +148,36 @@ test('desk: set a low cut, Undo, keep it through reload, a share link and WAV ex
   await ctx2.close();
   await ctx.close();
 });
+
+test('audio: a cut track rings out cleanly, with no click and the same result every render', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  const w = watch(page);
+  await open(page, `${srv.base}?test=1`);
+  const r = await page.evaluate(async () => {
+    const { build, timeline, graph } = window.__dtb;
+    // retriggered low bass: each note is cut by the next, the case most likely to click
+    const c = build.buildCreation({ tempo: 120, bass: [[1, 29], [2, 31], [3, 29], [4, 33], [5, 29], [9, 31], [10, 29]] }, { seed: 'lc/tail' });
+    const cut = { ...c, ext: { studio: { v: 1, hpf: { bass: 40 } } } };
+    async function render(x) {
+      const tl = timeline.buildTimeline(x, { loops: 2 });
+      const octx = new OfflineAudioContext(1, Math.ceil((tl.end + 0.3) * 44100), 44100);
+      const g = graph.createGraph(octx, {});
+      for (const ev of tl.events) g.playEvent(ev, ev.t);
+      return (await octx.startRendering()).getChannelData(0);
+    }
+    const maxStep = (a) => { let m = 0; for (let i = 1; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - a[i - 1])); return m; };
+    const a = await render(cut);
+    const b = await render(cut);
+    let same = 0;
+    for (let i = 0; i < a.length; i++) same = Math.max(same, Math.abs(a[i] - b[i]));
+    return { same, stepCut: maxStep(a), stepOff: maxStep(await render(c)), finite: a.every(Number.isFinite) };
+  });
+  console.log('low-cut tail', JSON.stringify(r));
+  assert.ok(r.same < 1e-6, `two renders agree (${r.same})`);
+  assert.equal(r.finite, true);
+  assert.ok(r.stepCut <= r.stepOff * 1.6, `no click from the filter: largest step ${r.stepCut} vs ${r.stepOff} uncut`);
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});

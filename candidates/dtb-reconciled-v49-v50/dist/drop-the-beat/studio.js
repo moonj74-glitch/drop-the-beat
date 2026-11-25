@@ -2903,6 +2903,28 @@
       master.connect(ctx.destination);
     }
     const active2 = /* @__PURE__ */ new Set();
+    const offline = typeof OfflineAudioContext !== "undefined" && ctx instanceof OfflineAudioContext;
+    function release(rec) {
+      try {
+        rec.g.disconnect();
+      } catch {
+      }
+      if (!rec.hp) {
+        try {
+          rec.pan.disconnect();
+        } catch {
+        }
+        return;
+      }
+      if (offline) return;
+      setTimeout(() => {
+        try {
+          rec.hp.disconnect();
+          rec.pan.disconnect();
+        } catch {
+        }
+      }, FILTER_TAIL_MS);
+    }
     function playEvent(ev, when) {
       const g = ctx.createGain();
       g.gain.value = ev.gain;
@@ -2924,12 +2946,7 @@
       const last = voice.sources[voice.sources.length - 1];
       last.onended = () => {
         active2.delete(rec);
-        try {
-          g.disconnect();
-          if (hp) hp.disconnect();
-          pan.disconnect();
-        } catch {
-        }
+        release(rec);
       };
       if (log) log.push({ t: when, sound: ev.sound, midi: ev.midi, vel: ev.vel, gain: ev.gain, pan: ev.pan, dur: ev.dur, cutAt: ev.cutAt, params: ev.params, hpf: ev.hpf });
       return rec;
@@ -2951,26 +2968,20 @@
     function dispose() {
       stopAll();
       setTimeout(() => {
-        for (const rec of active2) {
-          try {
-            rec.g.disconnect();
-            if (rec.hp) rec.hp.disconnect();
-            rec.pan.disconnect();
-          } catch {
-          }
-        }
+        for (const rec of active2) release(rec);
         active2.clear();
       }, 50);
     }
     return { ctx, master, shaper, playEvent, stopAll, setListeningGain, dispose, activeCount: () => active2.size };
   }
-  var MASTER_GAIN;
+  var MASTER_GAIN, FILTER_TAIL_MS;
   var init_graph = __esm({
     "js/audio/graph.js"() {
       init_constants();
       init_voices();
       init_hpf();
       MASTER_GAIN = 0.6;
+      FILTER_TAIL_MS = 250;
     }
   });
 
@@ -7494,7 +7505,7 @@
         { class: "panel mixer-panel", "aria-labelledby": "mx-h" },
         h("h2", { id: "mx-h" }, "Mixing desk"),
         h("p", { class: "small muted" }, "Level, pan, mute and low cut are saved with the song. Solo and Compare are only listening aids and are never saved."),
-        h("p", { class: "small muted" }, "Low cut takes away rumble below the frequency you pick (Hz) on that track only. Compare plays the song with every low cut off, so you can hear the difference."),
+        h("p", { class: "small muted" }, "Low cut takes away rumble below the frequency you pick (Hz) on that track only. Compare plays the song with every low cut off, from the next loop or the next time you press Play, so you can hear the difference."),
         bypassBtn,
         strips
       ),
