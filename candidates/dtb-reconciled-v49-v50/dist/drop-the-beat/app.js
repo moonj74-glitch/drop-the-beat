@@ -1610,6 +1610,22 @@
     }
   });
 
+  // js/core/hpf.js
+  function hpfOf(c, track2) {
+    const v = Object.hasOwn(rawMap(c), track2) ? rawMap(c)[track2] : void 0;
+    return TRACK_IDS.includes(track2) && HPF_CHOICES.includes(v) ? v : 0;
+  }
+  var HPF_CHOICES, HPF_Q, isObj2, rawMap;
+  var init_hpf = __esm({
+    "js/core/hpf.js"() {
+      init_constants();
+      HPF_CHOICES = Object.freeze([40, 80, 120]);
+      HPF_Q = Math.SQRT1_2;
+      isObj2 = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+      rawMap = (c) => c && isObj2(c.ext) && isObj2(c.ext.studio) && isObj2(c.ext.studio.hpf) ? c.ext.studio.hpf : {};
+    }
+  });
+
   // js/core/timeline.js
   var timeline_exports = {};
   __export(timeline_exports, {
@@ -1639,10 +1655,11 @@
     return seq;
   }
   function buildTimeline(c, opts = {}) {
-    const { scope: scope2 = "pattern", patternId, loops = 1, solo = null, continueLoop = false } = opts;
+    const { scope: scope2 = "pattern", patternId, loops = 1, solo = null, continueLoop = false, bypass = false } = opts;
     const spt = secPerTick(c.tempo);
     const swing = swingDelaySec(c.tempo, c.swing);
     const tracks = Object.fromEntries(c.tracks.map((t) => [t.id, t]));
+    const lowCut = Object.fromEntries(c.tracks.map((t) => [t.id, bypass ? 0 : hpfOf(c, t.id)]));
     const seq = sequenceFor(c, scope2, patternId, loops);
     const events = [];
     const bars = [];
@@ -1670,6 +1687,7 @@
           pan: tr.pan
         };
         if (e.midi !== void 0) ev.midi = e.midi;
+        if (lowCut[e.track]) ev.hpf = lowCut[e.track];
         events.push(ev);
       }
       tick += patternTicks(p);
@@ -1704,6 +1722,7 @@
       init_constants();
       init_sounds();
       init_music();
+      init_hpf();
       TRACK_ORDER = Object.fromEntries(TRACK_IDS.map((t, i) => [t, i]));
       isSwungTick = (on) => on % (2 * SIXTEENTH) === SIXTEENTH;
     }
@@ -3062,21 +3081,30 @@
       g.gain.value = ev.gain;
       const pan = ctx.createStereoPanner();
       pan.pan.value = ev.pan;
-      g.connect(pan);
+      let hp = null;
+      if (HPF_CHOICES.includes(ev.hpf)) {
+        hp = ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = ev.hpf;
+        hp.Q.value = HPF_Q;
+        g.connect(hp);
+        hp.connect(pan);
+      } else g.connect(pan);
       pan.connect(master);
       const voice = startVoice(ctx, g, ev, when);
-      const rec = { voice, g, pan, when };
+      const rec = { voice, g, hp, pan, when };
       active2.add(rec);
       const last = voice.sources[voice.sources.length - 1];
       last.onended = () => {
         active2.delete(rec);
         try {
           g.disconnect();
+          if (hp) hp.disconnect();
           pan.disconnect();
         } catch {
         }
       };
-      if (log) log.push({ t: when, sound: ev.sound, midi: ev.midi, vel: ev.vel, gain: ev.gain, pan: ev.pan, dur: ev.dur, cutAt: ev.cutAt, params: ev.params });
+      if (log) log.push({ t: when, sound: ev.sound, midi: ev.midi, vel: ev.vel, gain: ev.gain, pan: ev.pan, dur: ev.dur, cutAt: ev.cutAt, params: ev.params, hpf: ev.hpf });
       return rec;
     }
     function stopAll(at = ctx.currentTime) {
@@ -3099,6 +3127,7 @@
         for (const rec of active2) {
           try {
             rec.g.disconnect();
+            if (rec.hp) rec.hp.disconnect();
             rec.pan.disconnect();
           } catch {
           }
@@ -3113,6 +3142,7 @@
     "js/audio/graph.js"() {
       init_constants();
       init_voices();
+      init_hpf();
       MASTER_GAIN = 0.6;
     }
   });
@@ -5615,6 +5645,7 @@
             patternId: opts.getPatternId ? opts.getPatternId() : void 0,
             loops: 1,
             solo: opts.getSolo ? opts.getSolo() : null,
+            bypass: opts.getBypass ? opts.getBypass() : false,
             continueLoop: loop
           });
         }

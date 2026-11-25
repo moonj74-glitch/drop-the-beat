@@ -4,6 +4,7 @@
 - `js/core/timeline.js` is the only place note onsets, swing, mutes, solo and monophonic retrigger cuts are computed.
 - `js/audio/graph.js` is the only place voices are wired.
 - Live playback and offline (WAV) rendering both consume the same timeline and the same graph factory.
+- The Studio low cut (`js/core/hpf.js`) is carried on each timeline event as `hpf` (Hz) and wired in the graph as a BiquadFilter `highpass`, Q = 1/√2, between the track level and the pan. It is added per note: the filter is linear, so the sum of filtered notes equals one filter on the track, and live and offline share the same code. Only 40, 80 or 120 Hz ever reaches a node. `bypass` (the desk's Compare) leaves it out; export never passes `bypass`.
 - Live and export are identical up to and including the master bus. Tests compare them **before** output protection: the event logs are identical, and samples agree to within 1e-4 when the protected and unprotected graphs render below the ceiling.
 
 ## Scheduler (`js/audio/engine.js`)
@@ -33,8 +34,9 @@
 - Final tuning should come from listening tests on real devices.
 
 ## Output protection
-- Gain staging: track level (0–1) → master 0.6 → **WaveShaper ceiling** (identity below 0.891 = −1 dBFS sample peak, clamped above, `oversample: 'none'`) → listening gain (≤ 1) → device.
+- Gain staging: track level (0–1) → [low cut] → master 0.6 → **WaveShaper ceiling** (identity below 0.891 = −1 dBFS sample peak, clamped above, `oversample: 'none'`) → listening gain (≤ 1) → device.
 - Measured in Chromium: a deliberately hot mix that peaks above 1.0 without protection comes out at or below 0.8913 with it.
+- A high-pass filter can raise peaks a little through phase shift, so it is measured rather than assumed safe. In the browser test, a hot mix with every track cut at 120 Hz peaked at 0.98× the uncut mix, and the protected output still held the ceiling. The low cut sits before the ceiling, and the export over-ceiling check is unchanged.
 - This is a digital sample-peak limit only. It makes **no** claim about safe headphone or speaker loudness.
 
 ## WAV export (`js/audio/wav.js`)

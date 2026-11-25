@@ -86,7 +86,7 @@ export function exampleButton({ label = 'Play example', getCreation, scope = 'pa
 /**
  * Transport for a working creation that the person edits while it loops.
  * opts.getCreation, opts.getPatternId, opts.scope() → 'pattern' | 'arrangement',
- * opts.getSolo, opts.editStamp() (increments on every edit), opts.onHeard(),
+ * opts.getSolo, opts.getBypass (Studio low cuts off, listening aid), opts.editStamp() (increments on every edit), opts.onHeard(),
  * opts.onCycle(). "Heard" means one full loop (or the whole arrangement) played with no
  * edit since it began.
  */
@@ -112,6 +112,7 @@ export function transport(opts) {
           patternId: opts.getPatternId ? opts.getPatternId() : undefined,
           loops: 1,
           solo: opts.getSolo ? opts.getSolo() : null,
+          bypass: opts.getBypass ? opts.getBypass() : false,
           continueLoop: loop,
         });
       },

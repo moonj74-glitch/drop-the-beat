@@ -1566,6 +1566,33 @@
     }
   });
 
+  // js/core/hpf.js
+  function hpfOf(c, track2) {
+    const v = Object.hasOwn(rawMap(c), track2) ? rawMap(c)[track2] : void 0;
+    return TRACK_IDS.includes(track2) && HPF_CHOICES.includes(v) ? v : 0;
+  }
+  function withHpf(c, track2, hz) {
+    if (!TRACK_IDS.includes(track2)) return c;
+    const want = HPF_CHOICES.includes(hz) ? hz : 0;
+    if (hpfOf(c, track2) === want && (want || !Object.hasOwn(rawMap(c), track2))) return c;
+    const studio = isObj2(c.ext) && isObj2(c.ext.studio) ? c.ext.studio : {};
+    const map = { ...rawMap(c) };
+    if (want) map[track2] = want;
+    else delete map[track2];
+    const { hpf: _old, ...rest } = studio;
+    return { ...c, ext: { ...isObj2(c.ext) ? c.ext : {}, studio: Object.keys(map).length ? { ...rest, hpf: map } : rest } };
+  }
+  var HPF_CHOICES, HPF_Q, isObj2, rawMap;
+  var init_hpf = __esm({
+    "js/core/hpf.js"() {
+      init_constants();
+      HPF_CHOICES = Object.freeze([40, 80, 120]);
+      HPF_Q = Math.SQRT1_2;
+      isObj2 = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+      rawMap = (c) => c && isObj2(c.ext) && isObj2(c.ext.studio) && isObj2(c.ext.studio.hpf) ? c.ext.studio.hpf : {};
+    }
+  });
+
   // js/core/timeline.js
   function secPerTick(tempo) {
     return 60 / (tempo * PPQ);
@@ -1587,10 +1614,11 @@
     return seq;
   }
   function buildTimeline(c, opts = {}) {
-    const { scope: scope2 = "pattern", patternId, loops = 1, solo = null, continueLoop = false } = opts;
+    const { scope: scope2 = "pattern", patternId, loops = 1, solo = null, continueLoop = false, bypass = false } = opts;
     const spt = secPerTick(c.tempo);
     const swing = swingDelaySec(c.tempo, c.swing);
     const tracks = Object.fromEntries(c.tracks.map((t) => [t.id, t]));
+    const lowCut = Object.fromEntries(c.tracks.map((t) => [t.id, bypass ? 0 : hpfOf(c, t.id)]));
     const seq = sequenceFor(c, scope2, patternId, loops);
     const events = [];
     const bars = [];
@@ -1618,6 +1646,7 @@
           pan: tr.pan
         };
         if (e.midi !== void 0) ev.midi = e.midi;
+        if (lowCut[e.track]) ev.hpf = lowCut[e.track];
         events.push(ev);
       }
       tick += patternTicks(p);
@@ -1652,6 +1681,7 @@
       init_constants();
       init_sounds();
       init_music();
+      init_hpf();
       TRACK_ORDER = Object.fromEntries(TRACK_IDS.map((t, i) => [t, i]));
       isSwungTick = (on) => on % (2 * SIXTEENTH) === SIXTEENTH;
     }
@@ -2878,21 +2908,30 @@
       g.gain.value = ev.gain;
       const pan = ctx.createStereoPanner();
       pan.pan.value = ev.pan;
-      g.connect(pan);
+      let hp = null;
+      if (HPF_CHOICES.includes(ev.hpf)) {
+        hp = ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = ev.hpf;
+        hp.Q.value = HPF_Q;
+        g.connect(hp);
+        hp.connect(pan);
+      } else g.connect(pan);
       pan.connect(master);
       const voice = startVoice(ctx, g, ev, when);
-      const rec = { voice, g, pan, when };
+      const rec = { voice, g, hp, pan, when };
       active2.add(rec);
       const last = voice.sources[voice.sources.length - 1];
       last.onended = () => {
         active2.delete(rec);
         try {
           g.disconnect();
+          if (hp) hp.disconnect();
           pan.disconnect();
         } catch {
         }
       };
-      if (log) log.push({ t: when, sound: ev.sound, midi: ev.midi, vel: ev.vel, gain: ev.gain, pan: ev.pan, dur: ev.dur, cutAt: ev.cutAt, params: ev.params });
+      if (log) log.push({ t: when, sound: ev.sound, midi: ev.midi, vel: ev.vel, gain: ev.gain, pan: ev.pan, dur: ev.dur, cutAt: ev.cutAt, params: ev.params, hpf: ev.hpf });
       return rec;
     }
     function stopAll(at = ctx.currentTime) {
@@ -2915,6 +2954,7 @@
         for (const rec of active2) {
           try {
             rec.g.disconnect();
+            if (rec.hp) rec.hp.disconnect();
             rec.pan.disconnect();
           } catch {
           }
@@ -2929,6 +2969,7 @@
     "js/audio/graph.js"() {
       init_constants();
       init_voices();
+      init_hpf();
       MASTER_GAIN = 0.6;
     }
   });
@@ -5200,6 +5241,7 @@
             patternId: opts.getPatternId ? opts.getPatternId() : void 0,
             loops: 1,
             solo: opts.getSolo ? opts.getSolo() : null,
+            bypass: opts.getBypass ? opts.getBypass() : false,
             continueLoop: loop
           });
         }
@@ -6651,6 +6693,7 @@
   init_music();
   init_sounds();
   init_limits();
+  init_hpf();
   init_songgen();
   init_sessions();
 
@@ -6863,7 +6906,7 @@
     if (!getCreation(app.ws, id)) return notFound(main);
     const doc = createDoc({ get: () => getCreation(app.ws, id), set: (c) => update((ws) => putCreation(ws, c)) });
     const cur = () => doc.get();
-    const state = { sel: 0, part: "drums", scope: cur().sections.length ? "arrangement" : "pattern", solo: null, tip: 0, addRole: "chorus", addFrom: "copy", prog: PROGRESSIONS[0].id };
+    const state = { sel: 0, part: "drums", scope: cur().sections.length ? "arrangement" : "pattern", solo: null, bypass: false, tip: 0, addRole: "chorus", addFrom: "copy", prog: PROGRESSIONS[0].id };
     const selSection = () => cur().sections[state.sel] || null;
     const selPid = () => {
       const s2 = selSection();
@@ -6880,6 +6923,7 @@
       getPatternId: selPid,
       scope: () => state.scope,
       getSolo: () => state.solo,
+      getBypass: () => state.bypass,
       editStamp: doc.stamp
     });
     const undoBtn = button("Undo", () => doc.undo(), { class: "btn", key: "undo", "data-action": "undo" });
@@ -6897,6 +6941,11 @@
     const helpers = h("div", { class: "row helpers", "data-helpers": "" });
     const partArea = h("div", { class: "part-area" });
     const strips = h("div", { class: "strips", "data-strips": "" });
+    const bypassBtn = button("Compare: low cuts off", () => {
+      state.bypass = !state.bypass;
+      bypassBtn.setAttribute("aria-pressed", String(state.bypass));
+      bypassBtn.classList.toggle("active", state.bypass);
+    }, { class: "chip", "aria-pressed": "false", "data-action": "hpf-bypass" });
     const sessionsBox = h("ol", { class: "session-list", "data-desk-sessions": "" });
     let partWidget = null;
     let partPid = null;
@@ -7266,7 +7315,22 @@
               { key: `snd-${tid}`, "data-sound": tid, on: { change: (e) => doc.apply((x) => setTrack(x, tid, { sound: e.target.value })) } },
               opts.map((sid) => h("option", { value: sid, selected: t.sound === sid }, SOUNDS[sid].label))
             )
-          ) : null
+          ) : null,
+          h(
+            "label",
+            { class: "inline small" },
+            h("span", null, "Low cut "),
+            h(
+              "select",
+              {
+                key: `hpf-${tid}`,
+                "data-hpf": tid,
+                "aria-label": `${TRACK_LABELS[tid]} low cut`,
+                on: { change: (e) => doc.apply((x) => withHpf(x, tid, Number(e.target.value))) }
+              },
+              [0, ...HPF_CHOICES].map((hz) => h("option", { value: String(hz), selected: hpfOf(c, tid) === hz }, hz ? `${hz} Hz` : "Off"))
+            )
+          )
         );
       }));
       if (key) {
@@ -7429,7 +7493,9 @@
         "section",
         { class: "panel mixer-panel", "aria-labelledby": "mx-h" },
         h("h2", { id: "mx-h" }, "Mixing desk"),
-        h("p", { class: "small muted" }, "Level, pan and mute are saved with the song. Solo is only a listening aid and is never saved."),
+        h("p", { class: "small muted" }, "Level, pan, mute and low cut are saved with the song. Solo and Compare are only listening aids and are never saved."),
+        h("p", { class: "small muted" }, "Low cut takes away rumble below the frequency you pick (Hz) on that track only. Compare plays the song with every low cut off, so you can hear the difference."),
+        bypassBtn,
         strips
       ),
       h(

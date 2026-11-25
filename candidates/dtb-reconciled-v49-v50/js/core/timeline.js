@@ -3,6 +3,7 @@
 import { PPQ, SIXTEENTH, MONO_TRACKS, TRACK_IDS } from './constants.js';
 import { resolveParams, voiceLength, releaseOf, ENV } from './sounds.js';
 import { barTicks, patternTicks } from './music.js';
+import { hpfOf } from './hpf.js';
 
 const TRACK_ORDER = Object.fromEntries(TRACK_IDS.map((t, i) => [t, i]));
 
@@ -37,15 +38,17 @@ function sequenceFor(c, scope, patternId, loops) {
  * @param opts.patternId pattern for 'pattern' scope (defaults to main)
  * @param opts.loops repetitions for 'pattern' scope (1, 2, 4, 8 for export)
  * @param opts.solo track id: live listening aid only (export never passes it)
+ * @param opts.bypass true: leave out the Studio low cuts (live A/B listening aid; export never passes it)
  * @param opts.continueLoop live looping: the pattern repeats after this cycle, so a
  *        monophonic note at the end is cut by the next cycle's first note exactly as an
  *        exported multi-loop render does at its internal boundaries.
  */
 export function buildTimeline(c, opts = {}) {
-  const { scope = 'pattern', patternId, loops = 1, solo = null, continueLoop = false } = opts;
+  const { scope = 'pattern', patternId, loops = 1, solo = null, continueLoop = false, bypass = false } = opts;
   const spt = secPerTick(c.tempo);
   const swing = swingDelaySec(c.tempo, c.swing);
   const tracks = Object.fromEntries(c.tracks.map((t) => [t.id, t]));
+  const lowCut = Object.fromEntries(c.tracks.map((t) => [t.id, bypass ? 0 : hpfOf(c, t.id)]));
   const seq = sequenceFor(c, scope, patternId, loops);
   const events = [];
   const bars = [];
@@ -73,6 +76,7 @@ export function buildTimeline(c, opts = {}) {
         pan: tr.pan,
       };
       if (e.midi !== undefined) ev.midi = e.midi;
+      if (lowCut[e.track]) ev.hpf = lowCut[e.track];
       events.push(ev);
     }
     tick += patternTicks(p);

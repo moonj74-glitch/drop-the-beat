@@ -1,6 +1,6 @@
 // THE voice/graph factory, shared by live playback and offline (WAV) rendering.
 //
-//   event voice → event gain (track level) → StereoPanner (track pan) → master
+//   event voice → event gain (track level) → [Studio low cut] → StereoPanner (track pan) → master
 //   live:   master → WaveShaper ceiling (−1 dBFS sample peak) → listening gain (≤ 1) → destination
 //   export: master → destination   (peak is measured and reported instead; see wav.js)
 //
@@ -8,6 +8,7 @@
 // be compared before output protection.
 import { CEILING } from '../core/constants.js';
 import { startVoice } from './voices.js';
+import { HPF_CHOICES, HPF_Q } from '../core/hpf.js';
 
 export const MASTER_GAIN = 0.6;
 
@@ -47,17 +48,27 @@ export function createGraph(ctx, { protect = false, trim = 1, listeningGain = 1,
     g.gain.value = ev.gain;
     const pan = ctx.createStereoPanner();
     pan.pan.value = ev.pan;
-    g.connect(pan);
+    // Per note, so the same filter applies live and offline; a linear filter on each note sums
+    // to the same as one on the whole track. Only a listed cutoff ever reaches the node.
+    let hp = null;
+    if (HPF_CHOICES.includes(ev.hpf)) {
+      hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = ev.hpf;
+      hp.Q.value = HPF_Q;
+      g.connect(hp);
+      hp.connect(pan);
+    } else g.connect(pan);
     pan.connect(master);
     const voice = startVoice(ctx, g, ev, when);
-    const rec = { voice, g, pan, when };
+    const rec = { voice, g, hp, pan, when };
     active.add(rec);
     const last = voice.sources[voice.sources.length - 1];
     last.onended = () => {
       active.delete(rec);
-      try { g.disconnect(); pan.disconnect(); } catch { /* already disconnected */ }
+      try { g.disconnect(); if (hp) hp.disconnect(); pan.disconnect(); } catch { /* already disconnected */ }
     };
-    if (log) log.push({ t: when, sound: ev.sound, midi: ev.midi, vel: ev.vel, gain: ev.gain, pan: ev.pan, dur: ev.dur, cutAt: ev.cutAt, params: ev.params });
+    if (log) log.push({ t: when, sound: ev.sound, midi: ev.midi, vel: ev.vel, gain: ev.gain, pan: ev.pan, dur: ev.dur, cutAt: ev.cutAt, params: ev.params, hpf: ev.hpf });
     return rec;
   }
 
@@ -80,7 +91,7 @@ export function createGraph(ctx, { protect = false, trim = 1, listeningGain = 1,
   function dispose() {
     stopAll();
     setTimeout(() => {
-      for (const rec of active) { try { rec.g.disconnect(); rec.pan.disconnect(); } catch { /* ignore */ } }
+      for (const rec of active) { try { rec.g.disconnect(); if (rec.hp) rec.hp.disconnect(); rec.pan.disconnect(); } catch { /* ignore */ } }
       active.clear();
     }, 50);
   }

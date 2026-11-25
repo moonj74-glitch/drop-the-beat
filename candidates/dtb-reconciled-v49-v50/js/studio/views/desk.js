@@ -22,6 +22,7 @@ import { DRUM_TRACKS, SIXTEENTH, EIGHTH, TRACK_IDS, TRACK_LABELS, SECTION_ROLES,
 import { BASS_CHOICES } from '../../core/music.js';
 import { SOUNDS, TRACK_SOUNDS } from '../../core/sounds.js';
 import { LIMITS } from '../../core/limits.js';
+import { HPF_CHOICES, hpfOf, withHpf } from '../../core/hpf.js';
 import { MOODS, PROGRESSIONS, fillProgression, writeBassFromChords, suggestMelody } from '../songgen.js';
 import { SESSIONS, checkAll, newlyMet, cleanSessionMet } from '../sessions.js';
 import { controlRoom } from '../room.js';
@@ -46,14 +47,14 @@ export function deskView(id, main) {
   if (!getCreation(app.ws, id)) return notFound(main);
   const doc = createDoc({ get: () => getCreation(app.ws, id), set: (c) => update((ws) => putCreation(ws, c)) });
   const cur = () => doc.get();
-  const state = { sel: 0, part: 'drums', scope: cur().sections.length ? 'arrangement' : 'pattern', solo: null, tip: 0, addRole: 'chorus', addFrom: 'copy', prog: PROGRESSIONS[0].id };
+  const state = { sel: 0, part: 'drums', scope: cur().sections.length ? 'arrangement' : 'pattern', solo: null, bypass: false, tip: 0, addRole: 'chorus', addFrom: 'copy', prog: PROGRESSIONS[0].id };
   const selSection = () => cur().sections[state.sel] || null;
   const selPid = () => { const s = selSection(); return s ? s.pattern : cur().main; };
   const mood = () => { const st = cur().ext && cur().ext.studio; return st && MOODS[st.mood] ? st.mood : null; };
 
   const room = controlRoom();
   const tr = transport({
-    label: 'Song playback', getCreation: cur, getPatternId: selPid, scope: () => state.scope, getSolo: () => state.solo, editStamp: doc.stamp,
+    label: 'Song playback', getCreation: cur, getPatternId: selPid, scope: () => state.scope, getSolo: () => state.solo, getBypass: () => state.bypass, editStamp: doc.stamp,
   });
   const undoBtn = button('Undo', () => doc.undo(), { class: 'btn', key: 'undo', 'data-action': 'undo' });
   const scopeSel = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'What Play plays' });
@@ -70,6 +71,12 @@ export function deskView(id, main) {
   const helpers = h('div', { class: 'row helpers', 'data-helpers': '' });
   const partArea = h('div', { class: 'part-area' });
   const strips = h('div', { class: 'strips', 'data-strips': '' });
+  // Compare: hear the song with every low cut off (from the next loop). A listening aid, never saved.
+  const bypassBtn = button('Compare: low cuts off', () => {
+    state.bypass = !state.bypass;
+    bypassBtn.setAttribute('aria-pressed', String(state.bypass));
+    bypassBtn.classList.toggle('active', state.bypass);
+  }, { class: 'chip', 'aria-pressed': 'false', 'data-action': 'hpf-bypass' });
   const sessionsBox = h('ol', { class: 'session-list', 'data-desk-sessions': '' });
   let partWidget = null;
   let partPid = null;
@@ -277,7 +284,11 @@ export function deskView(id, main) {
             on: { click: () => { state.solo = state.solo === tid ? null : tid; renderStrips(); } } }, state.solo === tid ? 'Solo on' : 'Solo')),
         opts.length > 1 ? h('label', { class: 'inline small' }, h('span', { class: 'visually-hidden' }, `${TRACK_LABELS[tid]} sound`),
           h('select', { key: `snd-${tid}`, 'data-sound': tid, on: { change: (e) => doc.apply((x) => setTrack(x, tid, { sound: e.target.value })) } },
-            opts.map((sid) => h('option', { value: sid, selected: t.sound === sid }, SOUNDS[sid].label)))) : null);
+            opts.map((sid) => h('option', { value: sid, selected: t.sound === sid }, SOUNDS[sid].label)))) : null,
+        h('label', { class: 'inline small' }, h('span', null, 'Low cut '),
+          h('select', { key: `hpf-${tid}`, 'data-hpf': tid, 'aria-label': `${TRACK_LABELS[tid]} low cut`,
+            on: { change: (e) => doc.apply((x) => withHpf(x, tid, Number(e.target.value))) } },
+            [0, ...HPF_CHOICES].map((hz) => h('option', { value: String(hz), selected: hpfOf(c, tid) === hz }, hz ? `${hz} Hz` : 'Off')))));
     }));
     if (key) { const el = strips.querySelector(`[data-key="${CSS.escape(key)}"]`); if (el) el.focus({ preventScroll: true }); }
   }
@@ -405,7 +416,9 @@ export function deskView(id, main) {
     h('section', { class: 'panel timeline-panel', 'aria-labelledby': 'tl-h' }, h('h2', { id: 'tl-h' }, 'Song'), timelineWrap, sectionTools, addRow),
     h('section', { class: 'panel editor-panel' }, editorHead, partPicker, helpers, partArea),
     h('section', { class: 'panel mixer-panel', 'aria-labelledby': 'mx-h' }, h('h2', { id: 'mx-h' }, 'Mixing desk'),
-      h('p', { class: 'small muted' }, 'Level, pan and mute are saved with the song. Solo is only a listening aid and is never saved.'), strips),
+      h('p', { class: 'small muted' }, 'Level, pan, mute and low cut are saved with the song. Solo and Compare are only listening aids and are never saved.'),
+      h('p', { class: 'small muted' }, 'Low cut takes away rumble below the frequency you pick (Hz) on that track only. Compare plays the song with every low cut off, so you can hear the difference.'),
+      bypassBtn, strips),
     h('section', { class: 'panel sessions-panel', 'aria-labelledby': 'ss-h' }, h('h2', { id: 'ss-h' }, 'Studio sessions'), sessionsBox,
       h('p', { class: 'small' }, h('a', { href: '#/sessions' }, 'All sessions')))));
   renderTip();
