@@ -1974,6 +1974,27 @@
     }
   });
 
+  // js/core/lagos.js
+  function lagosExt(ws) {
+    const x = ws && ws.ext && ws.ext.lagos;
+    const ok = x && typeof x === "object" && !Array.isArray(x);
+    return { best: ok && Number.isInteger(x.best) && x.best >= 0 && x.best <= 3 ? x.best : 0, done: !!(ok && x.done === true) };
+  }
+  var LAGOS_TEMPO, CALL, ANSWER, SOUNDS2, ROUND, PRACTICE, lagosDone;
+  var init_lagos = __esm({
+    "js/core/lagos.js"() {
+      init_build();
+      init_match();
+      LAGOS_TEMPO = 104;
+      CALL = Object.freeze([1, 3, 4, 7]);
+      ANSWER = Object.freeze([10, 11, 13, 15]);
+      SOUNDS2 = Object.freeze({ perc: "dtb.cowbell.v1" });
+      ROUND = Object.freeze({ id: "lagos", title: "Call and response", tempo: LAGOS_TEMPO, sounds: SOUNDS2, lanes: { perc: CALL, clap: ANSWER } });
+      PRACTICE = Object.freeze({ ...ROUND, lanes: { clap: ANSWER } });
+      lagosDone = (ws) => lagosExt(ws).done;
+    }
+  });
+
   // js/core/gold.js
   function finishes(ws) {
     const ids = /* @__PURE__ */ new Set();
@@ -1984,6 +2005,7 @@
     for (const id of strings(ext(ws, "studio").met)) ids.add(`session:${id}`);
     for (const id of strings(ext(ws, "mix").done)) ids.add(`mission:${id}`);
     if (dubDone(ws)) ids.add("dub");
+    if (lagosDone(ws)) ids.add("lagos");
     return ids;
   }
   function goldExt(ws) {
@@ -2014,6 +2036,7 @@
       init_match();
       init_today();
       init_dub();
+      init_lagos();
       GOLD_CHANCE = 0.05;
       GOLD_BY = 10;
       ext = (ws, key) => ws && ws.ext && ws.ext[key] && typeof ws.ext[key] === "object" && !Array.isArray(ws.ext[key]) ? ws.ext[key] : {};
@@ -4903,6 +4926,20 @@
       status: "page-verified",
       note: "Many people shaped dub at once; release dates in old discographies often disagree.",
       sources: [{ title: "Episode 45. Dub: The Golden Age of Dub Reggae, 1973\u20131983", publisher: "Center for African & African American Studies, University of Colorado Boulder", url: "https://www.colorado.edu/center/caaas/podcast/episodes/episode-45-dub-golden-age-dub-reggae-1973-1983" }, { title: "A Language of Song: Journeys in the Musical World of the African Diaspora (2009), \u201CReggae Is a New Bag\u201D, pp. 222\u2013223", publisher: "Samuel Charters, Duke University Press (Library of Congress e-book)", url: "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/93/41/2020719341/2020719341.pdf" }]
+    },
+    L1: {
+      kind: "fact",
+      text: "Afrobeat began in Lagos, Nigeria, in the late 1960s. It borrowed a lot from American jazz, funk and soul and mixed in local rhythms and styles.",
+      status: "page-verified",
+      note: "One short pattern in this game cannot stand for all of Afrobeat.",
+      sources: [{ title: "Afrobeat (2000)", publisher: "NPR", url: "https://www.npr.org/2000/12/06/1115091/afrobeat" }]
+    },
+    L2: {
+      kind: "fact",
+      text: "In the late 1960s, bandleader Fela Kuti created the style called Afrobeat, with the key collaboration of his drummer, Tony Allen, known for his polyrhythms: several rhythms played at once.",
+      status: "page-verified",
+      note: "Many musicians played in these bands; the game names only the two the source names.",
+      sources: [{ title: "Beyond Fela Kuti, The Enduring Appeal Of Afrobeat (Milo Miles, 2010)", publisher: "NPR Fresh Air", url: "https://www.npr.org/2010/06/21/127853859/beyond-fela-kuti-the-enduring-appeal-of-afrobeat" }]
     }
   });
 

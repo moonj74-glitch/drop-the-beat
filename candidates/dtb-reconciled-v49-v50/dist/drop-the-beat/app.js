@@ -2136,6 +2136,43 @@
     }
   });
 
+  // js/core/lagos.js
+  function roundCheck(pattern, hints) {
+    const cmp = compareRound(ROUND, pattern);
+    return { ...cmp, stars: starsFor(cmp, hints) };
+  }
+  function lagosExt(ws) {
+    const x = ws && ws.ext && ws.ext.lagos;
+    const ok = x && typeof x === "object" && !Array.isArray(x);
+    return { best: ok && Number.isInteger(x.best) && x.best >= 0 && x.best <= 3 ? x.best : 0, done: !!(ok && x.done === true) };
+  }
+  function withLagos(ws, patch) {
+    const cur = lagosExt(ws);
+    const next = { best: Math.max(cur.best, patch.best || 0), done: cur.done || patch.done === true };
+    if (next.best === cur.best && next.done === cur.done) return ws;
+    return { ...ws, ext: { ...ws.ext || {}, lagos: next.done ? next : { best: next.best } } };
+  }
+  var LAGOS_TEMPO, CALL, ANSWER, SOUNDS2, ROUND, PRACTICE, callCreation, answerCreation, fullCreation, blankCreation, practiceCheck, lagosDone, isVariation;
+  var init_lagos = __esm({
+    "js/core/lagos.js"() {
+      init_build();
+      init_match();
+      LAGOS_TEMPO = 104;
+      CALL = Object.freeze([1, 3, 4, 7]);
+      ANSWER = Object.freeze([10, 11, 13, 15]);
+      SOUNDS2 = Object.freeze({ perc: "dtb.cowbell.v1" });
+      ROUND = Object.freeze({ id: "lagos", title: "Call and response", tempo: LAGOS_TEMPO, sounds: SOUNDS2, lanes: { perc: CALL, clap: ANSWER } });
+      PRACTICE = Object.freeze({ ...ROUND, lanes: { clap: ANSWER } });
+      callCreation = () => buildCreation({ tempo: LAGOS_TEMPO, sounds: SOUNDS2, lanes: { perc: CALL } }, { seed: "lagos/call" });
+      answerCreation = () => buildCreation({ tempo: LAGOS_TEMPO, sounds: SOUNDS2, lanes: { clap: ANSWER } }, { seed: "lagos/answer" });
+      fullCreation = () => buildCreation({ tempo: LAGOS_TEMPO, sounds: SOUNDS2, lanes: { perc: CALL, clap: ANSWER } }, { seed: "lagos/full" });
+      blankCreation = (seed) => buildCreation({ tempo: LAGOS_TEMPO, sounds: SOUNDS2 }, { seed: `lagos/${seed}` });
+      practiceCheck = (pattern) => compareRound(PRACTICE, pattern);
+      lagosDone = (ws) => lagosExt(ws).done;
+      isVariation = (pattern) => pattern.events.some((e) => e.track === "perc" || e.track === "clap") && !compareRound(ROUND, pattern).exact;
+    }
+  });
+
   // js/core/gold.js
   function finishes(ws) {
     const ids = /* @__PURE__ */ new Set();
@@ -2146,6 +2183,7 @@
     for (const id of strings(ext(ws, "studio").met)) ids.add(`session:${id}`);
     for (const id of strings(ext(ws, "mix").done)) ids.add(`mission:${id}`);
     if (dubDone(ws)) ids.add("dub");
+    if (lagosDone(ws)) ids.add("lagos");
     return ids;
   }
   function goldExt(ws) {
@@ -2176,6 +2214,7 @@
       init_match();
       init_today();
       init_dub();
+      init_lagos();
       GOLD_CHANCE = 0.05;
       GOLD_BY = 10;
       ext = (ws, key) => ws && ws.ext && ws.ext[key] && typeof ws.ext[key] === "object" && !Array.isArray(ws.ext[key]) ? ws.ext[key] : {};
@@ -4652,12 +4691,12 @@
       { id: "echo2", type: "echo", label: "Phrase 2", target: ECHO2, tempo: 90 }
     ]
   });
-  var CALL = [[1, 64], [2, 64], [3, 67], [5, 69], [6, 67], [7, 64]];
+  var CALL2 = [[1, 64], [2, 64], [3, 67], [5, 69], [6, 67], [7, 64]];
   def("rooftop/answer", {
     title: "Your answer",
     blocks: [
       { id: "t1", type: "text", text: "Now you answer. Listen to the call, then write your own reply \u2014 at least three notes \u2014 and play it. There\u2019s no single right answer. One idea: ending on C often sounds like coming home." },
-      { id: "call", type: "example", label: "Hear the call", demo: ex("call", { tempo: 90, melody: CALL, lanes: { hatC: Q }, levels: { hatC: 0.3 } }), loops: 2, required: true },
+      { id: "call", type: "example", label: "Hear the call", demo: ex("call", { tempo: 90, melody: CALL2, lanes: { hatC: Q }, levels: { hatC: 0.3 } }), loops: 2, required: true },
       { id: "mel", type: "melody", check: { kind: "melodyMin", min: 3 }, listen: true }
     ],
     work: { from: "fresh", start: userStart({ tempo: 90, lanes: { kick: [1, 9], hatC: Q }, levels: { hatC: 0.3, kick: 0.6 } }, "rooftop/answer"), toDraft: true }
@@ -4669,7 +4708,7 @@
       { id: "ed", type: "editor", parts: ["drums", "melody"], check: null },
       { id: "keep", type: "keep", label: "Keep my rooftop tune", check: { kind: "hasTracks", tracks: ["drums", "melody"], minMelody: 3 } }
     ],
-    work: { from: "draft", start: userStart({ tempo: 90, lanes: { kick: [1, 9], hatC: Q }, melody: CALL }, "rooftop/soundtrack") }
+    work: { from: "draft", start: userStart({ tempo: 90, lanes: { kick: [1, 9], hatC: Q }, melody: CALL2 }, "rooftop/soundtrack") }
   });
   var groove = { kick: [1, 4, 9, 11], snare: [5, 13], hatC: E82 };
   def("laundromat/role", {
@@ -5298,6 +5337,7 @@
 
   // js/ui/views/home.js
   init_dub();
+  init_lagos();
 
   // js/core/cards.js
   init_workspace();
@@ -5419,13 +5459,23 @@
       h(
         "section",
         { "aria-labelledby": "bonus-h" },
-        h("h2", { id: "bonus-h" }, "Bonus stop"),
-        h("ul", { class: "stop-cards" }, h(
-          "li",
-          { class: ["stop-card", dubDone(ws) ? "done" : ""], "data-bonus-stop": "dub" },
-          h("h3", null, h("a", { href: "#/dub" }, "Kingston, 1970s: dub"), dubDone(ws) ? " \u2605" : ""),
-          h("p", { class: "small" }, "Arrange by taking things away: drop parts in and out and throw echoes. Open any time.")
-        ))
+        h("h2", { id: "bonus-h" }, "Bonus"),
+        h(
+          "ul",
+          { class: "stop-cards" },
+          h(
+            "li",
+            { class: ["stop-card", dubDone(ws) ? "done" : ""], "data-bonus-stop": "dub" },
+            h("h3", null, h("a", { href: "#/dub" }, "Kingston, 1970s: dub"), dubDone(ws) ? " \u2605" : ""),
+            h("p", { class: "small" }, "Arrange by taking things away: drop parts in and out and throw echoes. Open any time.")
+          ),
+          h(
+            "li",
+            { class: ["stop-card", lagosDone(ws) ? "done" : ""], "data-bonus-stop": "lagos" },
+            h("h3", null, h("a", { href: "#/lagos" }, "Lagos: call and response"), lagosDone(ws) ? " \u2605" : ""),
+            h("p", { class: "small" }, "A bell calls and claps answer. Practise the answer, rebuild both by ear, then make your own. Open any time.")
+          )
+        )
       )
     );
   }
@@ -8942,6 +8992,20 @@
       status: "page-verified",
       note: "Many people shaped dub at once; release dates in old discographies often disagree.",
       sources: [{ title: "Episode 45. Dub: The Golden Age of Dub Reggae, 1973\u20131983", publisher: "Center for African & African American Studies, University of Colorado Boulder", url: "https://www.colorado.edu/center/caaas/podcast/episodes/episode-45-dub-golden-age-dub-reggae-1973-1983" }, { title: "A Language of Song: Journeys in the Musical World of the African Diaspora (2009), \u201CReggae Is a New Bag\u201D, pp. 222\u2013223", publisher: "Samuel Charters, Duke University Press (Library of Congress e-book)", url: "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/93/41/2020719341/2020719341.pdf" }]
+    },
+    L1: {
+      kind: "fact",
+      text: "Afrobeat began in Lagos, Nigeria, in the late 1960s. It borrowed a lot from American jazz, funk and soul and mixed in local rhythms and styles.",
+      status: "page-verified",
+      note: "One short pattern in this game cannot stand for all of Afrobeat.",
+      sources: [{ title: "Afrobeat (2000)", publisher: "NPR", url: "https://www.npr.org/2000/12/06/1115091/afrobeat" }]
+    },
+    L2: {
+      kind: "fact",
+      text: "In the late 1960s, bandleader Fela Kuti created the style called Afrobeat, with the key collaboration of his drummer, Tony Allen, known for his polyrhythms: several rhythms played at once.",
+      status: "page-verified",
+      note: "Many musicians played in these bands; the game names only the two the source names.",
+      sources: [{ title: "Beyond Fela Kuti, The Enduring Appeal Of Afrobeat (Milo Miles, 2010)", publisher: "NPR Fresh Air", url: "https://www.npr.org/2010/06/21/127853859/beyond-fela-kuti-the-enduring-appeal-of-afrobeat" }]
     }
   });
 
@@ -10559,6 +10623,227 @@
     if (dubDone(app.ws)) status.textContent = "\u2605 Kingston stop complete.";
   }
 
+  // js/ui/views/lagos.js
+  init_app();
+  init_model();
+  init_constants();
+  init_lagos();
+  var LABEL2 = { perc: "Bell (the call)", clap: "Claps (the answer)" };
+  var starText2 = (n) => "\u2605".repeat(n) + "\u2606".repeat(3 - n);
+  var starWords2 = (n) => `${n} of 3 stars`;
+  var visit = { practised: false, hinted: /* @__PURE__ */ new Set() };
+  function workbench(start2, lanes, label, onHeard) {
+    let mine = start2;
+    let stamp = 0;
+    const doc = createDoc({ get: () => mine, set: (c) => {
+      mine = c;
+      stamp++;
+    } });
+    const tr = transport({ label, getCreation: () => mine, getPatternId: () => mine.main, editStamp: () => stamp, onHeard });
+    const grid = stepGrid({
+      getCreation: () => mine,
+      apply: doc.apply,
+      getPatternId: () => mine.main,
+      lanes: lanes.map((t) => ({ track: t, kind: "drum" })),
+      stepTicks: SIXTEENTH,
+      transportId: tr._id,
+      percSelect: false
+    });
+    doc.onChange(() => grid.refresh());
+    const fillLane = (t, steps2) => doc.apply((c) => withPattern(c, c.main, (p) => ({
+      ...p,
+      events: [...p.events.filter((e) => e.track !== t), ...steps2.map((s2) => ({ track: t, on: (s2 - 1) * SIXTEENTH, gate: SIXTEENTH, vel: 100 }))]
+    })));
+    return { doc, tr, grid, fillLane, reset: (c) => doc.apply(() => c), pattern: () => getPattern(mine, mine.main) };
+  }
+  var laneLine = (l) => h("p", { "data-lane-feedback": l.track }, !l.missing && !l.extra ? `\u2713 ${LABEL2[l.track]}: all ${l.of} in place.` : `${LABEL2[l.track]}: ${l.inPlace} of ${l.of} in place${l.missing ? `, ${l.missing} missing` : ""}${l.extra ? `, ${l.extra} extra` : ""}.`);
+  function lagosView(main) {
+    const saved = () => lagosExt(app.ws);
+    const wrap = h("article", { class: "lagos-stop" });
+    const scoredSec = h("section", { "aria-labelledby": "lagos-both-h", "data-lagos-step": "both" });
+    const varSec = h("section", { "aria-labelledby": "lagos-var-h", "data-lagos-step": "variation" });
+    let answerHeard = false;
+    const p = workbench(blankCreation("practice"), ["clap"], "Play my answer");
+    const pFb = h("div", { class: "feedback", "aria-live": "polite", "data-lagos-practice": "" });
+    const pCheck = button("Try my answer", () => {
+      if (!answerHeard) return;
+      const cmp = practiceCheck(p.pattern());
+      fill(pFb, laneLine(cmp.lanes[0]));
+      if (cmp.exact && !visit.practised) {
+        visit.practised = true;
+        renderScored();
+        announce("That is the answer. Now put both layers together in step 3.");
+      } else announce(pFb.textContent);
+    }, { class: "btn primary", "data-action": "lagos-practice-check", disabled: true });
+    const pHeard = h("p", { class: "small muted", "data-lagos-answer-heard": "no" }, "Hear the answer to the end first, then try yours.");
+    const hearAnswer = exampleButton({
+      label: "Hear the answer",
+      getCreation: answerCreation,
+      loops: 2,
+      key: "lagos-answer",
+      onHeard: () => {
+        if (answerHeard) return;
+        answerHeard = true;
+        pCheck.disabled = false;
+        pHeard.dataset.lagosAnswerHeard = "yes";
+        pHeard.textContent = "Now put the claps on the grid and try your answer.";
+      }
+    });
+    let bothHeard = false;
+    const s2 = workbench(blankCreation("mine"), ["perc", "clap"], "Play my groove");
+    const sFb = h("div", { class: "feedback", "aria-live": "polite", "data-lagos-feedback": "" });
+    const result = h("p", { class: "stars", "data-lagos-stars": "" });
+    const sCheck = button("Check both layers", check, { class: "btn primary", "data-action": "lagos-check", disabled: true });
+    const sHeard = h("p", { class: "small muted", "data-lagos-heard": "no" }, "Hear both layers to the end first, then check.");
+    const hearBoth = exampleButton({
+      label: "Hear both layers",
+      getCreation: fullCreation,
+      loops: 2,
+      key: "lagos-both",
+      onHeard: () => {
+        if (bothHeard) return;
+        bothHeard = true;
+        sCheck.disabled = false;
+        sHeard.dataset.lagosHeard = "yes";
+        sHeard.textContent = "Now rebuild it, then check.";
+      }
+    });
+    const hintRow = h("div", { class: "row small-gap", role: "group", "aria-label": "Hints: each shows one layer" });
+    function renderHints() {
+      fill(
+        hintRow,
+        h("span", { class: "small" }, "Stuck? Show one layer (costs a star):"),
+        ...["perc", "clap"].map((t) => button(visit.hinted.has(t) ? `Show ${LABEL2[t]} again` : `Show ${LABEL2[t]}`, () => {
+          visit.hinted.add(t);
+          s2.fillLane(t, ROUND.lanes[t]);
+          renderHints();
+          hintRow.querySelector(`[data-hint="${t}"]`)?.focus();
+          announce(`${LABEL2[t]} shown.`);
+        }, { class: "btn tiny", "data-hint": t, "data-hinted": visit.hinted.has(t) ? "yes" : "no" }))
+      );
+    }
+    function check() {
+      if (!bothHeard) return;
+      const cmp = roundCheck(s2.pattern(), visit.hinted.size);
+      fill(sFb, ...cmp.lanes.map(laneLine));
+      result.textContent = cmp.exact ? `Call and answer together! ${starText2(cmp.stars)}` : cmp.stars ? `Close! ${starText2(cmp.stars)} (${Math.round(cmp.accuracy * 100)}% match). Fix the layers above for more stars.` : `${Math.round(cmp.accuracy * 100)}% match. Listen again and try.`;
+      const wasOpen = saved().best > 0;
+      if (cmp.stars > saved().best) {
+        update((ws) => withLagos(ws, { best: cmp.stars }));
+        toast(`\u2605 Lagos: ${cmp.stars} star${cmp.stars === 1 ? "" : "s"}`);
+      }
+      announce(result.textContent.replace(starText2(cmp.stars), starWords2(cmp.stars)));
+      if (!wasOpen && saved().best > 0) renderVariation();
+    }
+    function renderScored() {
+      const open = visit.practised || saved().best > 0;
+      scoredSec.dataset.open = open ? "yes" : "no";
+      fill(
+        scoredSec,
+        h("h2", { id: "lagos-both-h" }, "3. Call and answer together"),
+        ...open ? [
+          h("p", null, "Now rebuild both layers by ear: the bell\u2019s call and the claps\u2019 answer. An exact match earns 3 stars."),
+          h("div", { class: "toolbar" }, hearBoth, h("span", { class: "small" }, "Yours:"), s2.tr),
+          sHeard,
+          s2.grid,
+          hintRow,
+          h(
+            "div",
+            { class: "toolbar" },
+            sCheck,
+            button("\u21B6 Undo", () => s2.doc.undo(), { class: "btn" }),
+            button("Start over", () => {
+              s2.reset(blankCreation("mine"));
+              fill(sFb);
+              result.textContent = "";
+            }, { class: "btn", "data-action": "lagos-reset" })
+          ),
+          sFb,
+          result
+        ] : [h("p", { class: "note", "data-lagos-locked": "both" }, "Opens when your practice answer in step 2 matches.")]
+      );
+      renderHints();
+    }
+    const vStatus = h("p", { class: "stars", "aria-live": "polite", "data-lagos-status": saved().done ? "done" : "open" });
+    const v = workbench(fullCreation(), ["perc", "clap"], "Play my variation", () => {
+      if (saved().done) return;
+      if (!isVariation(v.pattern())) {
+        vStatus.textContent = "That is still the original. Change at least one hit, then play it again.";
+        return;
+      }
+      update((ws) => withLagos(ws, { done: true }));
+      vStatus.dataset.lagosStatus = "done";
+      vStatus.textContent = "\u2605 Lagos bonus complete! You made your own call and response.";
+      toast("\u2605 Lagos bonus complete");
+      announce(vStatus.textContent);
+    });
+    function renderVariation() {
+      const open = saved().best > 0;
+      varSec.dataset.open = open ? "yes" : "no";
+      vStatus.textContent = saved().done ? "\u2605 Lagos bonus complete." : "Move, add or take away any hits, then play your variation to the end. There is no wrong answer.";
+      fill(
+        varSec,
+        h("h2", { id: "lagos-var-h" }, "4. Make it yours"),
+        ...open ? [
+          h("p", null, "Make your own version: a different call, a different answer, or both. It is not scored."),
+          h("div", { class: "toolbar" }, v.tr, button("Back to the original", () => v.reset(fullCreation()), { class: "btn", "data-action": "lagos-var-reset" })),
+          v.grid,
+          vStatus
+        ] : [h("p", { class: "note", "data-lagos-locked": "variation" }, "Opens when you earn a star in step 3.")]
+      );
+    }
+    wrap.addEventListener("audiofail", () => {
+      if (!wrap.querySelector("[data-nosound]")) wrap.querySelector('[data-lagos-step="call"]').after(h(
+        "div",
+        { "data-nosound": "" },
+        audioProblemNote(null),
+        h("p", { class: "small" }, "This activity needs sound, so nothing counts as heard until it plays.")
+      ));
+    });
+    const best = saved().best;
+    wrap.append(
+      h(
+        "header",
+        null,
+        h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: "#/map" }, "Learn"), " \u203A Lagos call and response"),
+        h("h1", { tabindex: "-1" }, "Lagos: call and response"),
+        h("p", { class: "lede" }, "Bonus activity. One part asks, and another answers in the space it leaves."),
+        saved().done ? h("p", { class: "note ok" }, "\u2605 You finished this bonus. Play with it again any time.") : best ? h("p", { class: "small muted" }, "Your best: ", h("span", { role: "img", "aria-label": starWords2(best) }, starText2(best))) : null
+      ),
+      stage(),
+      h("section", { "aria-labelledby": "lagos-story-h" }, h("h2", { id: "lagos-story-h" }, "Where Afrobeat comes from"), claim("L1"), claim("L2")),
+      h(
+        "section",
+        { "aria-labelledby": "lagos-call-h", "data-lagos-step": "call" },
+        h("h2", { id: "lagos-call-h" }, "1. Hear the call"),
+        h("p", null, `In call and response, one voice or instrument plays a phrase and another answers it, like a question and a reply. Here a bell (the Percussion lane) plays the call in the first half of the bar, and claps answer in the second half, at ${LAGOS_TEMPO} BPM.`),
+        h("p", { class: "small muted" }, "This pattern is the game\u2019s own, made to show the idea. It is one idea, not all of Afrobeat."),
+        exampleButton({ label: "Hear the call", getCreation: callCreation, loops: 2, key: "lagos-call" })
+      ),
+      h(
+        "section",
+        { "aria-labelledby": "lagos-practice-h", "data-lagos-step": "practice" },
+        h("h2", { id: "lagos-practice-h" }, "2. Practise the answer"),
+        h("p", null, "Listen to the claps\u2019 answer on its own, then put it on the grid. Practice has no stars."),
+        h("div", { class: "toolbar" }, hearAnswer, h("span", { class: "small" }, "Yours:"), p.tr),
+        pHeard,
+        p.grid,
+        h("div", { class: "toolbar" }, pCheck, button("Show me the answer", () => {
+          p.fillLane("clap", ROUND.lanes.clap);
+          announce("Answer shown. Now try it.");
+        }, { class: "btn", "data-action": "lagos-show-answer" })),
+        pFb
+      ),
+      scoredSec,
+      varSec,
+      h("p", { class: "small muted" }, "This bonus never changes your lessons, stops or saved beats."),
+      h("nav", { class: "machine-links", "aria-label": "More" }, h("a", { class: "btn", href: "#/map" }, "Back to Learn"), h("a", { class: "btn", href: "#/create" }, "Free Create"))
+    );
+    main.append(wrap);
+    renderScored();
+    renderVariation();
+  }
+
   // js/ui/views/cards.js
   init_app();
   init_gold();
@@ -10750,7 +11035,7 @@
       h("h2", null, "Art and sound"),
       h("p", null, "All sounds are synthesized live by the game\u2019s own code \u2014 there are no samples or recordings. All pictures are drawn with code and simple shapes made for this game. Mentors are fictional characters. See LICENSES.md in the project."),
       h("h2", null, "Historical claims and sources"),
-      h("p", { class: "note" }, "Development status: most claims below were checked against search summaries of the listed sources while building, and need direct page review before any public release. The Kingston claims (K1 to K3) were checked by reading the source pages."),
+      h("p", { class: "note" }, "Development status: most claims below were checked against search summaries of the listed sources while building, and need direct page review before any public release. The Kingston claims (K1 to K3) and the Lagos claims (L1, L2) were checked by reading the source pages."),
       h("ol", { class: "claims" }, rows)
     ));
   }
@@ -10792,6 +11077,10 @@
       sec(
         "Kingston dub (bonus stop)",
         "On the Learn page, under the stops. Hear an original one-drop riddim, then dub it at the mixing desk: switch drums, bass, the offbeat skank and the melody in and out bar by bar, and throw an echo on the snare. Strip a bar to drums and bass, drop a part and bring it back, and throw an echo, then play your dub to the end. It never changes your lessons or saved beats."
+      ),
+      sec(
+        "Lagos call and response (bonus)",
+        "On the Learn page, under Kingston. A bell plays a short call and claps answer in the space after it. Hear the answer and practise it on the grid (no stars), then rebuild both layers by ear for up to 3 stars; showing a layer costs a star. Last, change the pattern any way you like and play it to the end. Your variation is never marked wrong. It never changes your lessons or saved beats."
       ),
       sec(
         "Sound Cards",
@@ -10888,6 +11177,7 @@
         return finish2(main, () => stopOverview(b, main));
       }
       if (a === "dub") return finish2(main, () => dubView(main));
+      if (a === "lagos") return finish2(main, () => lagosView(main));
       if (a === "cards") return finish2(main, () => cardsView(main));
       if (a === "match") {
         if (b && !roundById(b)) return redirect("#/match", "That Groove Match round does not exist.");

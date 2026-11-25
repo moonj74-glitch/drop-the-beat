@@ -183,4 +183,18 @@ export const CLAIMS = Object.freeze({
     note: 'Many people shaped dub at once; release dates in old discographies often disagree.',
     sources: [{ title: 'Episode 45. Dub: The Golden Age of Dub Reggae, 1973–1983', publisher: 'Center for African & African American Studies, University of Colorado Boulder', url: 'https://www.colorado.edu/center/caaas/podcast/episodes/episode-45-dub-golden-age-dub-reggae-1973-1983' }, { title: 'A Language of Song: Journeys in the Musical World of the African Diaspora (2009), “Reggae Is a New Bag”, pp. 222–223', publisher: 'Samuel Charters, Duke University Press (Library of Congress e-book)', url: 'https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/93/41/2020719341/2020719341.pdf' }],
   },
+  L1: {
+    kind: 'fact',
+    text: 'Afrobeat began in Lagos, Nigeria, in the late 1960s. It borrowed a lot from American jazz, funk and soul and mixed in local rhythms and styles.',
+    status: 'page-verified',
+    note: 'One short pattern in this game cannot stand for all of Afrobeat.',
+    sources: [{ title: 'Afrobeat (2000)', publisher: 'NPR', url: 'https://www.npr.org/2000/12/06/1115091/afrobeat' }],
+  },
+  L2: {
+    kind: 'fact',
+    text: 'In the late 1960s, bandleader Fela Kuti created the style called Afrobeat, with the key collaboration of his drummer, Tony Allen, known for his polyrhythms: several rhythms played at once.',
+    status: 'page-verified',
+    note: 'Many musicians played in these bands; the game names only the two the source names.',
+    sources: [{ title: 'Beyond Fela Kuti, The Enduring Appeal Of Afrobeat (Milo Miles, 2010)', publisher: 'NPR Fresh Air', url: 'https://www.npr.org/2010/06/21/127853859/beyond-fela-kuti-the-enduring-appeal-of-afrobeat' }],
+  },
 });

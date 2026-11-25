@@ -11,7 +11,7 @@ import { BARS, PARTS, ECHO, fullPlan, dubCreation, dubGoals, dubReady, dubDone, 
 
 const riddim = dubCreation(fullPlan(), 'dub/riddim');
 
-function claim(id) {
+export function claim(id) {
   const c = CLAIMS[id];
   return h('div', { class: ['block', 'text', `kind-${c.kind}`], 'data-claim': id },
     h('span', { class: 'badge' }, 'Documented'), h('p', { class: 'readable' }, c.text),

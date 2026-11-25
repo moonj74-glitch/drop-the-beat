@@ -76,7 +76,7 @@ export function aboutView(main) {
     h('h2', null, 'Art and sound'),
     h('p', null, 'All sounds are synthesized live by the game’s own code — there are no samples or recordings. All pictures are drawn with code and simple shapes made for this game. Mentors are fictional characters. See LICENSES.md in the project.'),
     h('h2', null, 'Historical claims and sources'),
-    h('p', { class: 'note' }, 'Development status: most claims below were checked against search summaries of the listed sources while building, and need direct page review before any public release. The Kingston claims (K1 to K3) were checked by reading the source pages.'),
+    h('p', { class: 'note' }, 'Development status: most claims below were checked against search summaries of the listed sources while building, and need direct page review before any public release. The Kingston claims (K1 to K3) and the Lagos claims (L1, L2) were checked by reading the source pages.'),
     h('ol', { class: 'claims' }, rows)));
 }
 
@@ -104,6 +104,8 @@ export function helpView(main) {
       'Ear training in five quick questions: which clip is louder, where the hats are panned, and which part got louder. Answers open once you have heard the clips to the end. Do well and the next run gets harder; miss a lot and it gets easier. Only your best score and level are kept. Keep the volume comfortable.'),
     sec('Kingston dub (bonus stop)',
       'On the Learn page, under the stops. Hear an original one-drop riddim, then dub it at the mixing desk: switch drums, bass, the offbeat skank and the melody in and out bar by bar, and throw an echo on the snare. Strip a bar to drums and bass, drop a part and bring it back, and throw an echo, then play your dub to the end. It never changes your lessons or saved beats.'),
+    sec('Lagos call and response (bonus)',
+      'On the Learn page, under Kingston. A bell plays a short call and claps answer in the space after it. Hear the answer and practise it on the grid (no stars), then rebuild both layers by ear for up to 3 stars; showing a layer costs a star. Last, change the pattern any way you like and play it to the end. Your variation is never marked wrong. It never changes your lessons or saved beats.'),
     sec('Sound Cards',
       'Finish a stop to collect its Sound Card: the break (Bronx), clave (Havana), four on the floor (Chicago), drum-machine sounds (Studio Time) and dub (the Kingston bonus stop). Open them from Learn with the Sound Cards button. Each card has a short sourced story and a demo made by the game’s own synthesizer. Your collection is worked out from your progress, so it comes back with a Save Code.'),
     sec('Machine skins',

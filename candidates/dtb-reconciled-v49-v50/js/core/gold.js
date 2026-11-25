@@ -6,6 +6,7 @@ import { cleanMet } from './challenges.js';
 import { cleanBest } from './match.js';
 import { todayExt } from './today.js';
 import { dubDone } from './dub.js';
+import { lagosDone } from './lagos.js';
 
 export const GOLD_CHANCE = 0.05;
 export const GOLD_BY = 10;
@@ -23,6 +24,7 @@ export function finishes(ws) {
   for (const id of strings(ext(ws, 'studio').met)) ids.add(`session:${id}`);
   for (const id of strings(ext(ws, 'mix').done)) ids.add(`mission:${id}`);
   if (dubDone(ws)) ids.add('dub');
+  if (lagosDone(ws)) ids.add('lagos');
   return ids;
 }
 

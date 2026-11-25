@@ -12,6 +12,7 @@ import { createHub, beatView, studioView, libraryView, listenView, sharedView } 
 import { dataView } from './views/data.js';
 import { matchListView, matchRoundView } from './views/match.js';
 import { dubView } from './views/dub.js';
+import { lagosView } from './views/lagos.js';
 import { cardsView } from './views/cards.js';
 import { roundById, roundOpen, cleanBest } from '../core/match.js';
 import { settingsView, privacyView, aboutView, helpView } from './views/info.js';
@@ -78,6 +79,7 @@ export function resolve(main) {
       return finish(main, () => stopOverview(b, main));
     }
     if (a === 'dub') return finish(main, () => dubView(main));
+    if (a === 'lagos') return finish(main, () => lagosView(main));
     if (a === 'cards') return finish(main, () => cardsView(main));
     if (a === 'match') {
       if (b && !roundById(b)) return redirect('#/match', 'That Groove Match round does not exist.');
