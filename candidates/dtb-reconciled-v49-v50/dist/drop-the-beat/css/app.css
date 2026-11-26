@@ -51,6 +51,7 @@ p { margin: .5em 0; }
 .big { font-size: 1.15rem; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .boot { padding: 2rem; }
+.bootfail { margin: 1rem; padding: 1rem; border: 2px solid var(--warn); border-radius: var(--radius); background: var(--panel); }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 h1[tabindex="-1"]:focus { outline: none; }
 h1[tabindex="-1"]:focus-visible { outline: none; text-decoration: underline; text-decoration-color: var(--focus); text-underline-offset: 6px; }

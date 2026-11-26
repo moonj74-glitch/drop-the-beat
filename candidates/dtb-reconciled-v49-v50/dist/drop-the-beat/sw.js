@@ -6,7 +6,7 @@ const CACHE = 'drop-the-beat-files-v4';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'studio.html'])
     // the built game's files, so either page opens offline after one visit (absent in the source tree)
-    .then(() => keep(c, ['app.js', 'studio.js', 'css/app.css', 'css/studio.css', 'assets/icon.svg', 'manifest.webmanifest'])))
+    .then(() => keep(c, ['app.js', 'studio.js', 'js/bootwatch.js', 'css/app.css', 'css/studio.css', 'assets/icon.svg', 'manifest.webmanifest'])))
     .then(() => self.skipWaiting()));
 });
 
