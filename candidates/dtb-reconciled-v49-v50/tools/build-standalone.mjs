@@ -18,7 +18,7 @@ for (const [entry, out] of [['js/main.js', 'app.js'], ['js/studio/main.js', 'stu
   execFileSync(ESBUILD, [path.join(ROOT, entry), '--bundle', '--format=iife', '--target=es2020', '--legal-comments=none', `--outfile=${path.join(OUT, out)}`], { stdio: 'inherit' });
 }
 const copy = (rel) => fs.cpSync(path.join(ROOT, rel), path.join(OUT, rel), { recursive: true });
-for (const rel of ['css', 'assets', 'manifest.webmanifest', 'sw.js', 'LICENSES.md']) copy(rel);
+for (const rel of ['css', 'assets', 'manifest.webmanifest', 'sw.js', 'LICENSES.md', 'js/bootwatch.js']) copy(rel);
 for (const [page, script] of [['index.html', 'app.js'], ['studio.html', 'studio.js']]) {
   let html = fs.readFileSync(path.join(ROOT, page), 'utf8');
   const tag = page === 'index.html' ? '<script type="module" src="js/main.js"></script>' : '<script type="module" src="js/studio/main.js"></script>';

@@ -1,0 +1,103 @@
+// When the game cannot finish loading it says so and offers a reload (js/bootwatch.js),
+// instead of leaving "Loading…" on screen for ever. Real browser, synthetic saves only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { startServer, launch, watch, open } from './helpers.mjs';
+
+let srv;
+let browser;
+test.before(async () => { srv = await startServer(); browser = await launch(); });
+test.after(async () => { await browser.close(); await srv.close(); });
+
+const SAVE = 'drop-the-beat.save.v1';
+
+test('a normal start never shows the loading message, even long after', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.clock.install();
+  const w = watch(page);
+  await open(page, `${srv.base}?test=1`);
+  await page.clock.runFor(30000);
+  assert.equal(await page.locator('.bootfail').count(), 0);
+  assert.deepEqual(w.errors, []);
+  await ctx.close();
+});
+
+test('a game file that fails to download → a message and a Reload that recovers', async () => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  await page.route('**/js/main.js', (r) => r.fulfill({ status: 404, body: 'gone' }));
+  await page.goto(srv.base);
+  const note = page.locator('.bootfail[role="alert"]');
+  await note.waitFor({ timeout: 15000 });
+  assert.match(await note.textContent(), /could not finish loading/);
+  assert.match(await note.textContent(), /saved beats and songs are kept/);
+  assert.equal(await page.locator('.boot').count(), 1, 'the loading line stays; the message is added above it');
+  await page.unroute('**/js/main.js');
+  await page.click('[data-boot="reload"]');
+  await page.waitForSelector('html[data-ready="true"]', { timeout: 15000 });
+  assert.equal(await page.locator('.bootfail').count(), 0);
+  await ctx.close();
+});
+
+test('a start that hangs → after 20 s a "taking longer" message; it goes away if the game starts', async () => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  await page.clock.install();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route('**/js/main.js', async (r) => { await held; await r.continue(); });
+  await page.goto(srv.base, { waitUntil: 'commit' });
+  await page.locator('.boot').waitFor();
+  await page.clock.runFor(19000);
+  assert.equal(await page.locator('.bootfail').count(), 0, 'not before 20 s');
+  await page.clock.runFor(2000);
+  const note = page.locator('.bootfail[role="alert"]');
+  await note.waitFor();
+  assert.match(await note.textContent(), /taking longer than usual/);
+  release();
+  await page.waitForSelector('html[data-ready="true"]', { timeout: 15000 });
+  await note.waitFor({ state: 'detached' });
+  await ctx.close();
+});
+
+test('stale offline copy missing a file → "Reload without the offline copy" clears only that copy and keeps the save', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await open(page, `${srv.base}?test=1`);
+  await page.click('.cell[data-track="clap"][data-step="13"]');
+  await page.locator('#save-status', { hasText: 'Saved on this device' }).waitFor();
+  const saved = await page.evaluate((k) => localStorage.getItem(k), SAVE);
+  assert.ok(saved);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  // wait until the worker has kept this page's files, then lose one of them from the copy
+  for (const end = Date.now() + 15000; ; await page.waitForTimeout(100)) {
+    if (await page.evaluate(async () => !!(await caches.match(new URL('js/main.js', location.href).href)))) break;
+    if (Date.now() > end) throw new Error('offline copy never kept js/main.js');
+  }
+  await page.evaluate(async () => {
+    for (const k of await caches.keys()) {
+      const c = await caches.open(k);
+      await c.delete(new URL('js/main.js', location.href).href);
+      await c.put(new URL('marker-old-copy', location.href).href, new Response('old'));
+    }
+    await (await caches.open('not-the-game')).put(new URL('marker-other', location.href).href, new Response('other'));
+  });
+  await ctx.setOffline(true);
+  await page.reload();
+  const note = page.locator('.bootfail[role="alert"]');
+  await note.waitFor({ timeout: 15000 });
+  assert.match(await note.textContent(), /could not finish loading/);
+  await ctx.setOffline(false);
+  await page.click('[data-boot="fresh"]');
+  await page.waitForSelector('html[data-ready="true"]', { timeout: 15000 });
+  assert.equal(await page.locator('.bootfail').count(), 0);
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), SAVE), saved, 'the save is untouched');
+  assert.equal(await page.locator('.cell[data-track="clap"][data-step="13"][aria-pressed="true"]').count(), 1);
+  const left = await page.evaluate(async () => ({
+    old: !!(await caches.match(new URL('marker-old-copy', location.href).href)),
+    other: !!(await caches.match(new URL('marker-other', location.href).href)),
+  }));
+  assert.deepEqual(left, { old: false, other: true }, 'only the game’s own offline copy was cleared');
+  await ctx.close();
+});
