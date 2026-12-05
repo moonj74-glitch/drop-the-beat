@@ -7,7 +7,7 @@ import { TRACK_SOUNDS, SOUNDS } from '../core/sounds.js';
 import { onPlayheadWhile } from './player.js';
 import { track } from './scope.js';
 import { LIMITS } from '../core/limits.js';
-import { isSwungTick } from '../core/timeline.js';
+import { isSwungTick, heardTick } from '../core/timeline.js';
 import { confirmDialog } from './dialogs.js';
 
 // ---- undoable document -------------------------------------------------------------
@@ -137,7 +137,7 @@ export function melodyGrid({ getCreation, apply, getPatternId, stepTicks = EIGHT
 
   track(onPlayheadWhile(root, (pos, sid) => {
     let s = -1;
-    if (pos && sid === transportId && pos.timeline) s = Math.floor(pos.t / pos.timeline.secPerTick / stepTicks) % (Math.floor(barTicks(pattern().meter) / stepTicks) * pattern().bars);
+    if (pos && sid === transportId && pos.timeline) s = Math.floor(heardTick(pos.timeline, pos.t) / stepTicks) % (Math.floor(barTicks(pattern().meter) / stepTicks) * pattern().bars);
     if (s !== playStep) {
       playStep = s;
       root.querySelectorAll('.mcell.now').forEach((c) => c.classList.remove('now'));

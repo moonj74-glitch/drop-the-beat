@@ -7,6 +7,7 @@ import { barTicks } from '../core/music.js';
 import { midiName, BASS_PENTATONIC, CHORD_NAMES, recognizeChord } from '../core/music.js';
 import { TRACK_SOUNDS, SOUNDS } from '../core/sounds.js';
 import { onPlayheadWhile } from './player.js';
+import { heardTick } from '../core/timeline.js';
 import { track } from './scope.js';
 
 const VEL_LEVELS = [{ v: 120, label: 'loud' }, { v: 85, label: 'medium' }, { v: 45, label: 'soft' }];
@@ -261,7 +262,7 @@ export function stepGrid(opts) {
     let s = -1;
     let b = -1;
     if (pos && sourceId === opts.transportId && pos.timeline) {
-      const tick = pos.t / pos.timeline.secPerTick;
+      const tick = heardTick(pos.timeline, pos.t);
       const p = pattern();
       const bt = barTicks(p.meter);
       b = Math.floor(tick / bt) % p.bars;

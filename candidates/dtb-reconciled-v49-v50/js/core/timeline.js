@@ -102,7 +102,15 @@ export function buildTimeline(c, opts = {}) {
     ev.end = stop;
     if (stop > end) end = stop;
   }
-  return { events, musicEnd, end, tail: end - musicEnd, bars, secPerTick: spt, ticks: tick };
+  return { events, musicEnd, end, tail: end - musicEnd, bars, secPerTick: spt, swingSec: swing, ticks: tick };
+}
+
+// The tick a player hears at `sec`, for playheads: a swung in-between step starts only when its
+// delayed notes do, so until then the step before it is still the one playing.
+export function heardTick(timeline, sec) {
+  const tick = sec / timeline.secPerTick;
+  const step = Math.floor(tick / SIXTEENTH) * SIXTEENTH;
+  return isSwungTick(step) && (tick - step) * timeline.secPerTick < (timeline.swingSec || 0) ? step - 1e-6 : tick;
 }
 
 export function barAt(timeline, sec) {

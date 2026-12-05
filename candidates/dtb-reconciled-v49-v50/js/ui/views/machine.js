@@ -11,7 +11,7 @@ import { track, viewSignal } from '../scope.js';
 import { SKINS, ownedSkins, currentSkin, withLook } from '../../core/look.js';
 import { cancelSpeech } from '../speech.js';
 import { engine } from '../../audio/engine.js';
-import { buildTimeline, isSwungTick } from '../../core/timeline.js';
+import { buildTimeline, isSwungTick, heardTick } from '../../core/timeline.js';
 import { buildCreation } from '../../core/build.js';
 import { getCreation, putCreation, allNames } from '../../core/workspace.js';
 import { getTrack, setTempo, withPattern, beginnerViewStatus } from '../../core/model.js';
@@ -220,7 +220,7 @@ export function machineView(main) {
   track(engine.on(() => renderTransport()));
   track(onPlayhead((pos, sid) => {
     if (!pos || sid !== id || !pos.timeline) return;
-    const step = Math.floor(pos.t / pos.timeline.secPerTick / SIXTEENTH) % 16;
+    const step = Math.floor(heardTick(pos.timeline, pos.t) / SIXTEENTH) % 16;
     position.textContent = `Playing — beat ${Math.floor(step / 4) + 1}, step ${step + 1} of 16`;
     lcdStep.textContent = `STEP ${String(step + 1).padStart(2, '0')}`;
     [...lcdDots.children].forEach((d, i) => d.classList.toggle('on', i === step));

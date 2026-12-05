@@ -1668,7 +1668,12 @@
       ev.end = stop;
       if (stop > end) end = stop;
     }
-    return { events, musicEnd, end, tail: end - musicEnd, bars, secPerTick: spt, ticks: tick };
+    return { events, musicEnd, end, tail: end - musicEnd, bars, secPerTick: spt, swingSec: swing, ticks: tick };
+  }
+  function heardTick(timeline, sec) {
+    const tick = sec / timeline.secPerTick;
+    const step = Math.floor(tick / SIXTEENTH) * SIXTEENTH;
+    return isSwungTick(step) && (tick - step) * timeline.secPerTick < (timeline.swingSec || 0) ? step - 1e-6 : tick;
   }
   function barAt(timeline, sec) {
     let lo = 0;
@@ -5892,7 +5897,7 @@
     }
     track(onPlayheadWhile(root, (pos, sid) => {
       let s2 = -1;
-      if (pos && sid === transportId && pos.timeline) s2 = Math.floor(pos.t / pos.timeline.secPerTick / stepTicks) % (Math.floor(barTicks(pattern().meter) / stepTicks) * pattern().bars);
+      if (pos && sid === transportId && pos.timeline) s2 = Math.floor(heardTick(pos.timeline, pos.t) / stepTicks) % (Math.floor(barTicks(pattern().meter) / stepTicks) * pattern().bars);
       if (s2 !== playStep) {
         playStep = s2;
         root.querySelectorAll(".mcell.now").forEach((c) => c.classList.remove("now"));
@@ -6005,6 +6010,7 @@
   init_music();
   init_music();
   init_sounds();
+  init_timeline();
   var VEL_LEVELS = [{ v: 120, label: "loud" }, { v: 85, label: "medium" }, { v: 45, label: "soft" }];
   var velLabel = (v) => v >= 103 ? "loud" : v >= 65 ? "medium" : "soft";
   function stepGrid(opts) {
@@ -6335,7 +6341,7 @@
       let s2 = -1;
       let b = -1;
       if (pos && sourceId === opts.transportId && pos.timeline) {
-        const tick = pos.t / pos.timeline.secPerTick;
+        const tick = heardTick(pos.timeline, pos.t);
         const p = pattern();
         const bt = barTicks(p.meter);
         b = Math.floor(tick / bt) % p.bars;
