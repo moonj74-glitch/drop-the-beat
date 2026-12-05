@@ -34,13 +34,14 @@ export function homeView(main) {
         h('p', { class: 'small host-line', 'data-host': LESSON_INFO[l.id].mentor }, portrait(LESSON_INFO[l.id].mentor, 28), h('span', null, `Host: ${m.name} (fictional)`)),
         h('p', { class: 'small progress-line' }, p.complete ? `✓ Complete (${p.total} steps)` : lock.unlocked ? `${p.done} of ${p.total} steps` : `🔒 ${lock.reason}`)));
   });
-  const stopCard = (id, title, href, blurb) => {
+  const stopCard = (id, title, href, blurb, opens) => {
     const st = stopStatus(ws, id);
     const phases = ['hear', 'build', 'change', 'keep'];
     const stars = Object.values(st.stars).filter(Boolean).length;
     return h('li', { class: ['stop-card', st.unlocked ? '' : 'locked'], 'data-stop': id },
       h('div', { class: 'stop-head' }, h('span', { class: 'lesson-icon', 'aria-hidden': 'true' }, icon(id, 40)), h('h3', null, h('a', { href }, title))),
       h('p', { class: 'small' }, blurb),
+      st.unlocked ? null : h('p', { class: 'small progress-line' }, `🔒 ${opens}`),
       h('p', { class: 'phase-dots', role: 'img', 'aria-label': `Phases: ${phases.filter((p) => st.phases[p]).length} of 4 done` },
         ...phases.map((p) => h('span', { class: ['dot', st.phases[p] ? 'on' : ''] }, `${st.phases[p] ? '●' : '○'} ${p[0].toUpperCase() + p.slice(1)} `))),
       h('p', { class: 'small', role: 'img', 'aria-label': `${stars} of 3 stars` }, '★'.repeat(stars) + '☆'.repeat(3 - stars)));
@@ -65,8 +66,8 @@ export function homeView(main) {
       h('h2', { id: 'stops-h' }, 'Historical stops'),
       h('ul', { class: 'stop-cards' },
         stopCard('bronx', 'Bronx, 1973', '#/stop/bronx', 'Loops, bars, BPM and extending the break — inside Block Party.'),
-        stopCard('havana', 'Havana: clave', '#/stop/havana', 'Son and rumba clave, 3-2 and 2-3 — inside Rhythm Junction.'),
-        stopCard('chicago', 'Chicago house', '#/stop/chicago', 'Four on the floor, offbeat hats and your own variation.'))),
+        stopCard('havana', 'Havana: clave', '#/stop/havana', 'Son and rumba clave, 3-2 and 2-3 — inside Rhythm Junction.', lessonLock(ws, 'junction').reason),
+        stopCard('chicago', 'Chicago house', '#/stop/chicago', 'Four on the floor, offbeat hats and your own variation.', 'Opens after Block Party’s “A and B” step.'))),
     h('section', { 'aria-labelledby': 'bonus-h' },
       h('h2', { id: 'bonus-h' }, 'Bonus'),
       h('ul', { class: 'stop-cards' }, h('li', { class: ['stop-card', dubDone(ws) ? 'done' : ''], 'data-bonus-stop': 'dub' },

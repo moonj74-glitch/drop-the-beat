@@ -173,14 +173,14 @@ export function stopOverview(stopId, main) {
   let body;
   if (stopId === 'bronx') {
     body = [
-      h('p', null, 'Block Party is the Bronx stop: its steps supply every phase, so there is no separate Bronx record.'),
+      h('p', null, 'Block Party is the Bronx stop: finishing its steps fills in every phase below. Each phase links to its step.'),
       h('ol', { class: 'phases' }, phase('Hear — Welcome to the block party', st.phases.hear, '#/lesson/block/start'), phase('Build — Backbeat Groove Match', st.phases.build, '#/lesson/block/backbeat'), phase('Change — Make it yours', st.phases.change, '#/lesson/block/variation'), phase('Keep — Keep your Block Party beat', st.phases.keep, '#/lesson/block/soundtrack')),
       stars,
     ];
   } else if (stopId === 'havana') {
     const open = st.unlocked;
     body = [
-      h('p', null, 'The Havana stop lives inside Rhythm Junction’s Syncopation and Other groupings steps. Revisiting from here uses the same records.'),
+      h('p', null, 'The Havana stop lives inside Rhythm Junction’s Syncopation and Other groupings steps. Once that lesson is open, each phase links to its step; your progress is the same here and in the lesson.'),
       open ? null : h('p', { class: 'note warn' }, lessonLock(app.ws, 'junction').reason),
       h('ol', { class: 'phases' }, phase('Hear — clave Sound Card', st.phases.hear, open ? '#/lesson/junction/sync' : null), phase('Build — clave Groove Match', st.phases.build, open ? '#/lesson/junction/sync' : null), phase('Change — 2-3, rumba and your variation', st.phases.change, open ? '#/lesson/junction/beyond' : null), phase('Keep — keep your clave groove', st.phases.keep, open ? '#/lesson/junction/beyond' : null)),
       stars,

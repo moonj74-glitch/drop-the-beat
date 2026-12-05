@@ -5455,7 +5455,7 @@
         )
       );
     });
-    const stopCard = (id, title, href, blurb) => {
+    const stopCard = (id, title, href, blurb, opens) => {
       const st2 = stopStatus(ws, id);
       const phases = ["hear", "build", "change", "keep"];
       const stars = Object.values(st2.stars).filter(Boolean).length;
@@ -5464,6 +5464,7 @@
         { class: ["stop-card", st2.unlocked ? "" : "locked"], "data-stop": id },
         h("div", { class: "stop-head" }, h("span", { class: "lesson-icon", "aria-hidden": "true" }, icon2(id, 40)), h("h3", null, h("a", { href }, title))),
         h("p", { class: "small" }, blurb),
+        st2.unlocked ? null : h("p", { class: "small progress-line" }, `\u{1F512} ${opens}`),
         h(
           "p",
           { class: "phase-dots", role: "img", "aria-label": `Phases: ${phases.filter((p) => st2.phases[p]).length} of 4 done` },
@@ -5505,8 +5506,8 @@
           "ul",
           { class: "stop-cards" },
           stopCard("bronx", "Bronx, 1973", "#/stop/bronx", "Loops, bars, BPM and extending the break \u2014 inside Block Party."),
-          stopCard("havana", "Havana: clave", "#/stop/havana", "Son and rumba clave, 3-2 and 2-3 \u2014 inside Rhythm Junction."),
-          stopCard("chicago", "Chicago house", "#/stop/chicago", "Four on the floor, offbeat hats and your own variation.")
+          stopCard("havana", "Havana: clave", "#/stop/havana", "Son and rumba clave, 3-2 and 2-3 \u2014 inside Rhythm Junction.", lessonLock(ws, "junction").reason),
+          stopCard("chicago", "Chicago house", "#/stop/chicago", "Four on the floor, offbeat hats and your own variation.", "Opens after Block Party\u2019s \u201CA and B\u201D step.")
         )
       ),
       h(
@@ -9895,14 +9896,14 @@
     let body;
     if (stopId === "bronx") {
       body = [
-        h("p", null, "Block Party is the Bronx stop: its steps supply every phase, so there is no separate Bronx record."),
+        h("p", null, "Block Party is the Bronx stop: finishing its steps fills in every phase below. Each phase links to its step."),
         h("ol", { class: "phases" }, phase("Hear \u2014 Welcome to the block party", st2.phases.hear, "#/lesson/block/start"), phase("Build \u2014 Backbeat Groove Match", st2.phases.build, "#/lesson/block/backbeat"), phase("Change \u2014 Make it yours", st2.phases.change, "#/lesson/block/variation"), phase("Keep \u2014 Keep your Block Party beat", st2.phases.keep, "#/lesson/block/soundtrack")),
         stars
       ];
     } else if (stopId === "havana") {
       const open = st2.unlocked;
       body = [
-        h("p", null, "The Havana stop lives inside Rhythm Junction\u2019s Syncopation and Other groupings steps. Revisiting from here uses the same records."),
+        h("p", null, "The Havana stop lives inside Rhythm Junction\u2019s Syncopation and Other groupings steps. Once that lesson is open, each phase links to its step; your progress is the same here and in the lesson."),
         open ? null : h("p", { class: "note warn" }, lessonLock(app.ws, "junction").reason),
         h("ol", { class: "phases" }, phase("Hear \u2014 clave Sound Card", st2.phases.hear, open ? "#/lesson/junction/sync" : null), phase("Build \u2014 clave Groove Match", st2.phases.build, open ? "#/lesson/junction/sync" : null), phase("Change \u2014 2-3, rumba and your variation", st2.phases.change, open ? "#/lesson/junction/beyond" : null), phase("Keep \u2014 keep your clave groove", st2.phases.keep, open ? "#/lesson/junction/beyond" : null)),
         stars
