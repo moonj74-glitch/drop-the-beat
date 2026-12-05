@@ -1,12 +1,14 @@
 // A plain (non-module) script, so it still runs when the game's own code cannot load. If the
-// page is not ready after a while, or a script fails while starting, it says so and offers a
-// reload instead of leaving "Loading…" on screen. It disappears if the game then starts.
+// page is not ready after 15 s, or a script fails while starting, it says so and offers a
+// Reload instead of leaving "Loading…" on screen. It disappears if the game then starts.
+// It never reloads by itself and never touches saves, the offline copy or its service worker:
+// the worker fetches from the network first, so one Reload while online gets the current files.
 (function () {
-  var SLOW_MS = 20000;
+  var SLOW_MS = 15000;
   var root = document.documentElement;
   var note = null;
-  var failText = 'Drop the Beat could not finish loading. Reloading the page usually fixes this.';
-  var slowText = 'Drop the Beat is taking longer than usual to load. You can keep waiting or reload.';
+  var failText = 'Drop the Beat could not finish loading. Your saved music has not been changed.';
+  var slowText = 'Still loading. Your saved music has not been changed.';
   var ready = function () { return root.dataset.ready === 'true'; };
 
   function btn(label, action, onClick) {
@@ -19,22 +21,6 @@
     return b;
   }
 
-  // Only the game's offline copy of its files goes; saves live in this browser's storage and stay.
-  function freshReload() {
-    var jobs = [];
-    if ('serviceWorker' in navigator) {
-      jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
-        return Promise.all(regs.map(function (r) { return r.unregister(); }));
-      }));
-    }
-    if (window.caches) {
-      jobs.push(caches.keys().then(function (keys) {
-        return Promise.all(keys.filter(function (k) { return k.indexOf('drop-the-beat-') === 0; }).map(function (k) { return caches.delete(k); }));
-      }));
-    }
-    Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
-  }
-
   function show(failed) {
     if (ready()) return;
     if (note) { if (failed) note.querySelector('p').textContent = failText; return; }
@@ -45,9 +31,8 @@
     p.textContent = failed ? failText : slowText;
     var keep = document.createElement('p');
     keep.className = 'small';
-    keep.textContent = 'Your saved beats and songs are kept in this browser and are not affected.';
+    keep.textContent = 'Press Reload to try again. Offline? The game opens without a connection only after one visit online, so reconnect and press Reload.';
     note.append(p, keep, btn('Reload', 'reload', function () { location.reload(); }));
-    if (location.protocol.indexOf('http') === 0) note.append(' ', btn('Reload without the offline copy', 'fresh', freshReload));
     document.body.prepend(note);
   }
 
