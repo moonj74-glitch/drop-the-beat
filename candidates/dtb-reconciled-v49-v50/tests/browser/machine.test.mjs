@@ -143,10 +143,13 @@ test('Play loops the beat with a step readout; Stop and navigation clean up audi
   await page.click('[data-action="machine-play"]');
   await page.locator('[data-position]', { hasText: /Playing — beat \d, step \d+ of 16/ }).waitFor({ timeout: 5000 });
   assert.ok(await page.locator('.machine-grid .cell.now').count() > 0, 'playhead shown on the grid');
-  await page.waitForTimeout(2700);
+  // Loops live on the audio clock, which can run behind wall time on a busy machine: wait until
+  // the audio clock has passed two whole loops, then require both to have been counted.
+  const loop = await page.evaluate(() => { const e = window.__dtb.engine; return { start: e.cycleStart - e.cycle * e.timeline.musicEnd, len: e.timeline.musicEnd }; });
+  await page.waitForFunction(({ start, len }) => window.__dtb.engine.ctx.currentTime >= start + 2 * len, loop, { timeout: 20000 });
   let s = await page.evaluate(() => ({ state: window.__dtb.engine.state, cycles: window.__dtb.engine.stats.cycles }));
   assert.equal(s.state, 'playing');
-  assert.ok(s.cycles >= 1, 'it loops');
+  assert.ok(s.cycles >= 2, `it loops (${s.cycles} loops counted)`);
   await page.click('[data-action="machine-stop"]');
   await page.waitForTimeout(400);
   s = await page.evaluate(() => ({ state: window.__dtb.engine.state, timer: window.__dtb.engine.timer, active: window.__dtb.engine.graph.activeCount() }));
