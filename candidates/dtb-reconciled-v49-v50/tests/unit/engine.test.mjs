@@ -63,3 +63,22 @@ test('a replaced grid stops following the playhead; one not yet on the page keep
   assert.equal(laterCalls, 3, 'not yet shown is not the same as replaced');
   off();
 });
+
+test('at a loop boundary the playhead stays on the loop still sounding, not the next one', async () => {
+  const e = new AudioEngine();
+  const p = e.play(source);
+  wakeAll();
+  await p;
+  clearInterval(e.timer); // drive the scheduler by hand
+  const start = e.cycleStart;
+  e.ctx.currentTime = start + 2 - 0.1; // inside the lookahead: the next loop gets scheduled
+  e._tick();
+  assert.equal(e.cycle, 1, 'next loop scheduled ahead');
+  const pos = e.position();
+  assert.ok(Math.abs(pos.t - 1.9) < 1e-9, `still 1.9 s into the first loop, got ${pos.t}`);
+  assert.equal(pos.timeline.musicEnd, 2);
+  assert.deepEqual([pos.waiting, pos.cycle, pos.bar.index], [true, 1, 0], 'waiting, cycle and bar unchanged for pause and the deck cue');
+  e.ctx.currentTime = start + 2 + 0.05;
+  assert.ok(Math.abs(e.position().t - 0.05) < 1e-9, 'then the new loop');
+  e.stop();
+});

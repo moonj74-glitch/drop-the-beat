@@ -133,6 +133,7 @@ export class AudioEngine {
       return false;
     }
     this.cycle = 0;
+    this.prevTimeline = null;
     this.timeline = source.build(0);
     const barStart = fromBar > 0 && this.timeline.bars[fromBar] ? this.timeline.bars[fromBar].t : 0;
     this.cycleStart = ctx.currentTime + SCHED.startLead - barStart;
@@ -178,6 +179,7 @@ export class AudioEngine {
         if (cycleEnd >= horizon) break;
         this.cycle++;
         this.stats.cycles++;
+        this.prevTimeline = tl;
         this.cycleStart = cycleEnd;
         this.timeline = src.build(this.cycle);
         this.ptr = 0;
@@ -215,7 +217,13 @@ export class AudioEngine {
     if (!this.ctx || this.state !== 'playing' || !this.timeline) return null;
     const lat = (this.ctx.outputLatency || 0) || (this.ctx.baseLatency || 0);
     const t = this.ctx.currentTime - lat - this.cycleStart;
-    if (t < 0) return { t: 0, bar: this.timeline.bars[0], cycle: this.cycle, timeline: this.timeline, waiting: true };
+    if (t < 0) {
+      // The next loop is scheduled ahead but the last one is still sounding: playheads show where
+      // that one is. bar, cycle and waiting stay as before (pause and the deck cue read them).
+      const prev = this.prevTimeline;
+      if (prev && t + prev.musicEnd >= 0) return { t: t + prev.musicEnd, bar: this.timeline.bars[0], cycle: this.cycle, timeline: prev, waiting: true };
+      return { t: 0, bar: this.timeline.bars[0], cycle: this.cycle, timeline: this.timeline, waiting: true };
+    }
     return { t, bar: barAt(this.timeline, t), cycle: this.cycle, timeline: this.timeline };
   }
 
