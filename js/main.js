@@ -12,6 +12,8 @@ async function start() {
   // A user action unlocks audio; only Play starts the transport.
   const unlock = () => engine.unlock();
   document.addEventListener('pointerup', unlock, { capture: true });
+  // Older iOS Safari (<13) has no Pointer Events; touchend covers the first-tap wake there.
+  document.addEventListener('touchend', unlock, { capture: true, passive: true });
   document.addEventListener('keydown', unlock, { capture: true });
   await boot();
   applySettings();
