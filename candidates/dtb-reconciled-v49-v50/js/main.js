@@ -10,6 +10,7 @@ import { openConflictDialog } from './ui/views/data.js';
 import { installEarCare } from './ui/care.js';
 import { registerOffline } from './ui/offline.js';
 import { installGold } from './ui/gold.js';
+import './ui/livestage.js'; // section L part 2: live-stage mode (self-registers; DRAFT wording inside)
 
 async function start() {
   installPointerGuard();
