@@ -2,6 +2,7 @@
 import { h, button, downloadBlob, downloadText } from './dom.js';
 import { openDialog } from './dialogs.js';
 import { exportWav, dbfs } from '../audio/wav.js';
+import { exportMidi } from '../core/midi.js';
 import { renderName } from '../core/names.js';
 import { shareFragment, encodeCode } from '../core/codes.js';
 import { onChange } from './app.js';
@@ -29,6 +30,9 @@ export function openExportDialog(getCreation) {
     const kids = [opts];
     if (state.busy) kids.push(h('p', { class: 'status', role: 'status', 'aria-busy': 'true' }, 'Rendering…'));
     else kids.push(button(state.result ? 'Render again' : 'Render WAV', () => run(), { class: 'btn primary', 'data-action': 'render' }));
+    // DRAFT WORDING — awaiting Jason's review: MIDI export button + status line (section L)
+    kids.push(button('Download MIDI', () => downloadMidi(getCreation()), { class: 'btn', 'data-action': 'download-midi' }));
+    kids.push(h('p', { class: 'small muted', 'data-midi-status': '' }, ''));
     const r = state.result;
     if (r && !state.busy) {
       if (r.state === 'READY' && !stale) {
@@ -81,6 +85,14 @@ export function openExportDialog(getCreation) {
     if (isStale(r)) { render(); return; }
     downloadBlob(`${fileSafe(renderName(c.name))}.wav`, r.blob);
     statusEl().textContent = 'Handed to your browser’s downloads. On iPhone, look in the Files app (Downloads).';
+  }
+  // DRAFT WORDING — awaiting Jason's review (section L MIDI export)
+  function downloadMidi(c) {
+    const r = exportMidi(c, { scope: state.scope, loops: state.loops });
+    const el = box.querySelector('[data-midi-status]');
+    if (r.state !== 'READY') { if (el) el.textContent = r.message; return; }
+    downloadBlob(`${fileSafe(renderName(c.name))}.mid`, new Blob([r.bytes], { type: 'audio/midi' }));
+    if (el) el.textContent = 'Handed to your browser’s downloads. On iPhone, look in the Files app (Downloads).';
   }
 
   render();
