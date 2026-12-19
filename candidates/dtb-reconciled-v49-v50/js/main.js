@@ -11,6 +11,9 @@ import { installEarCare } from './ui/care.js';
 import { registerOffline } from './ui/offline.js';
 import { installGold } from './ui/gold.js';
 import './ui/livestage.js'; // section L part 2: live-stage mode (self-registers; DRAFT wording inside)
+import './ui/arrangement.js'; // section L part 3: arrangement progression (self-registers; DRAFT wording inside)
+import './ui/audiosetup.js'; // section L part 4: audio interface/latency/monitoring (self-registers; DRAFT wording inside)
+import './ui/beatbridge.js'; // section L part 5: beat bridge (self-registers; DRAFT wording inside)
 
 async function start() {
   installPointerGuard();
