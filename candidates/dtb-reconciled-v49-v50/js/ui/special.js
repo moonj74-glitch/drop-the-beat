@@ -147,7 +147,7 @@ export function performBlock(block, ctx, s) {
   }
 
   function render(current = -1) {
-    setlist.replaceChildren(...sections.map((sec, i) => h('li', { class: [i === current ? 'live' : '', i < current ? 'done' : ''] },
+    setlist.replaceChildren(...sections.map((sec, i) => h('li', { class: [i === current ? 'live' : '', (i < current || (current < 0 && s.done)) ? 'done' : ''] },
       `${ROLE_LABELS[sec.role]} — pattern ×${sec.repeats}`)));
     if (current >= 0) {
       const next = sections[current + 1];

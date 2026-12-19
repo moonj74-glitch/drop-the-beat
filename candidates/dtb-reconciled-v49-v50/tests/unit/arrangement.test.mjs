@@ -126,6 +126,10 @@ test('readStages: mirrors setlist item descriptors, current = the live item', ()
   const none = readStages(items.map((it) => ({ ...it, live: false, done: false })));
   assert.equal(none.current, -1);
   assert.ok(none.stages.every((s) => s.state === 'todo'));
+  const completed = readStages(items.map((it) => ({ ...it, live: false, done: true })));
+  assert.equal(completed.current, items.length);
+  assert.ok(completed.stages.every((s) => s.state === 'done'));
+  assert.equal(statusText(completed.stages, completed.current), STRINGS.showComplete);
 });
 
 test('roleLabelFromText: the role is the part before the dash', () => {

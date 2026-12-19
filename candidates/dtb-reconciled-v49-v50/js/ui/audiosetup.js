@@ -15,7 +15,7 @@
 //
 // All player-facing strings are DRAFT wording awaiting Jason's review (see STRINGS).
 
-import { h, announce } from './dom.js';
+import { h, announce, toast } from './dom.js';
 import { app } from './app.js';
 import { engine } from '../audio/engine.js';
 import {
@@ -37,6 +37,7 @@ export const STRINGS = Object.freeze({
   sinkUnsupported: 'This browser cannot route audio to a chosen output, so the selection was not applied.', // DRAFT WORDING — awaiting Jason's review
   sinkSelected: 'Output selected. Hardware behavior is unverified on this device.', // DRAFT WORDING — awaiting Jason's review
   sinkFailed: 'The browser refused that output. The previous output is still in use.', // DRAFT WORDING — awaiting Jason's review
+  sinkRestoreFailed: 'The browser could not restore the previous audio output. Check Audio setup before listening again.', // DRAFT WORDING — awaiting Jason's review
   latencyLabel: 'Playhead latency offset', // DRAFT WORDING — awaiting Jason's review
   latencyNote: 'The browser’s reported output latency is compensated automatically. This offset moves the playhead display only; it never changes audio timing. Hardware latency is unverified on this device.', // DRAFT WORDING — awaiting Jason's review
   positionStopped: 'Playhead: stopped.', // DRAFT WORDING — awaiting Jason's review
@@ -80,6 +81,8 @@ export const AUDIOSETUP_CSS = `
 // ---- DOM wiring (browser only) -----------------------------------------------------------
 
 let activeCleanup = null;
+// Serialize device selection and restoration across performance visits.
+let sinkQueue = Promise.resolve();
 
 export function initAudioSetup(root) {
   if (typeof document === 'undefined') return () => {};
@@ -105,6 +108,10 @@ export function initAudioSetup(root) {
 
     // Visit-only state. Nothing here is written to the workspace or the save.
     const state = { offsetMs: 0, monitorOn: false, monitorPercent: 100, sinkId: '' };
+    let disposed = false;
+    let sinkContext = null;
+    let priorSink = '';
+    let sinkChanged = false;
 
     const position = h('p', { class: 'dtb-audiosetup-note small muted', 'data-audiosetup-position': '' }, STRINGS.positionStopped);
 
@@ -146,16 +153,36 @@ export function initAudioSetup(root) {
       const ctx = engine.ctx;
       if (!ctx) { sinkStatus.textContent = STRINGS.sinkNeedsAudio; sinkSelect.value = state.sinkId; return; }
       if (!canSelectSink(ctx)) { sinkStatus.textContent = STRINGS.sinkUnsupported; sinkSelect.value = state.sinkId; return; }
-      try {
-        await ctx.setSinkId(id);
-        state.sinkId = id;
-        sinkStatus.textContent = STRINGS.sinkSelected;
-        announce(STRINGS.sinkSelected);
-      } catch {
-        sinkSelect.value = state.sinkId;
-        sinkStatus.textContent = STRINGS.sinkFailed;
-        announce(STRINGS.sinkFailed);
-      }
+      sinkSelect.disabled = true;
+      sinkQueue = sinkQueue.then(async () => {
+        if (disposed || engine.ctx !== ctx) {
+          if (!disposed) sinkSelect.disabled = false;
+          return;
+        }
+        if (sinkContext !== ctx) {
+          sinkContext = ctx;
+          priorSink = ctx.sinkId ?? '';
+          state.sinkId = typeof priorSink === 'string' ? priorSink : '';
+        }
+        try {
+          await ctx.setSinkId(id);
+          sinkChanged = true;
+          state.sinkId = id;
+          if (!disposed) {
+            sinkStatus.textContent = STRINGS.sinkSelected;
+            announce(STRINGS.sinkSelected);
+          }
+        } catch {
+          if (!disposed) {
+            sinkSelect.value = state.sinkId;
+            sinkStatus.textContent = STRINGS.sinkFailed;
+            announce(STRINGS.sinkFailed);
+          }
+        } finally {
+          if (!disposed) sinkSelect.disabled = false;
+        }
+      });
+      await sinkQueue;
     }
     sinkSelect.addEventListener('change', () => { void chooseSink(sinkSelect.value); });
     void refreshDevices();
@@ -210,14 +237,26 @@ export function initAudioSetup(root) {
         h('p', { class: 'dtb-audiosetup-note small muted' }, STRINGS.visitNote)));
     toolbar.appendChild(panel);
 
-    return { view, panel, timer };
+    function restoreVisitSettings() {
+      disposed = true;
+      if (state.monitorOn) engine.setListeningGain(baseVolume());
+      // A selection may still be pending when the view closes. Restore after it
+      // settles, before a later visit can apply its own selection.
+      sinkQueue = sinkQueue.then(async () => {
+        if (!sinkChanged || engine.ctx !== sinkContext) return;
+        try { await sinkContext.setSinkId(priorSink); }
+        catch { toast(STRINGS.sinkRestoreFailed); announce(STRINGS.sinkRestoreFailed); }
+      });
+    }
+    return { view, panel, timer, restoreVisitSettings };
   }
 
   function teardown() {
     if (!current) return;
-    const { panel, timer } = current;
+    const { panel, timer, restoreVisitSettings } = current;
     current = null;
     clearInterval(timer);
+    restoreVisitSettings();
     panel.remove();
   }
 

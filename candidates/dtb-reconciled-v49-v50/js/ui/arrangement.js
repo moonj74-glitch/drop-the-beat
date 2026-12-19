@@ -54,7 +54,9 @@ export function roleLabelFromText(text) {
 // chips plus the current index. The DOM adapter only maps <li> elements to this shape.
 export function readStages(items) {
   if (!Array.isArray(items)) return { stages: [], current: -1 };
-  const current = items.findIndex((x) => x && x.live === true);
+  const live = items.findIndex((x) => x && x.live === true);
+  const current = live < 0 && items.length && items.every((x) => x && x.done === true)
+    ? items.length : live;
   const stages = items.map((it, i) => ({
     index: i,
     label: typeof it.text === 'string' ? it.text : '',
