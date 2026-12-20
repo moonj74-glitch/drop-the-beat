@@ -1,7 +1,6 @@
 // Live-stage mode (L part 2): the fullscreen + projection toggles that js/ui/livestage.js
 // injects into the performance view (festival/show), and their cleanup on view close.
-// The module is loaded dynamically (self-registers on import), so this suite needs no
-// repo wiring; the parent adds one import line in js/main.js.
+// The production entry imports the module on boot; test the integrated route.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, launch, watch, open, go } from './helpers.mjs';
@@ -42,7 +41,6 @@ async function reachShow(page) {
       },
     }));
   });
-  await page.evaluate(() => import('/js/ui/livestage.js')); // self-registers on import
   await go(page, '#/lesson/festival/show');
   await page.waitForSelector('.block.perform [data-livestage="fullscreen"]');
 }
@@ -54,36 +52,14 @@ test('live-stage: projection and fullscreen toggles in the performance view, cle
   const w = watch(page);
   await open(page, `${srv.base}?test=1`);
 
-  // Before the module loads, the performance view has no live-stage controls.
-  await page.evaluate(async () => {
-    const { app_mod, build } = window.__dtb;
-    const { LESSONS } = await import('/js/content/curriculum.js');
-    const steps = [];
-    for (const l of LESSONS) {
-      if (l.id === 'festival') { steps.push({ ref: 'festival/soundcheck', done: true, assisted: false }); break; }
-      for (const s of l.steps) steps.push({ ref: `${l.id}/${s}`, done: true, assisted: false });
-    }
-    const song = build.buildCreation({ tempo: 96, lanes: { kick: [1, 5, 9, 13] }, sections: [['main', 4, 'verse']] }, { seed: 'livestage/before' });
-    app_mod.update((ws) => ({
-      ...ws,
-      progress: {
-        ...ws.progress,
-        steps: [...ws.progress.steps.filter((r) => !steps.some((d) => d.ref === r.ref)), ...steps],
-        stops: [...ws.progress.stops.filter((r) => r.id !== 'chicago'),
-          { id: 'chicago', phases: { hear: true, build: true, change: true, keep: true }, stars: { part: true, full: true, variation: true } }],
-        drafts: [...ws.progress.drafts.filter((d) => d.lesson !== 'festival'), { lesson: 'festival', creation: song }],
-      },
-    }));
-  });
-  await go(page, '#/lesson/festival/show');
-  await page.waitForSelector('.block.perform .toolbar');
-  assert.equal(await page.locator('[data-livestage="fullscreen"]').count(), 0, 'no controls before the module loads');
-  assert.equal(await page.locator('[data-livestage="projection"]').count(), 0);
-
-  // Load the module and re-enter the view: controls appear inside the performance toolbar.
-  await page.evaluate(() => import('/js/ui/livestage.js'));
-  await go(page, '#/');
+  // The production entry now imports live-stage on boot. Exercise the real
+  // integrated route and a second entry, requiring exactly one control each.
   await reachShow(page);
+  assert.equal(await page.locator('[data-livestage="fullscreen"]').count(), 1, 'one fullscreen control on normal boot');
+  assert.equal(await page.locator('[data-livestage="projection"]').count(), 1, 'one projection control on normal boot');
+  await go(page, '#/');
+  await go(page, '#/lesson/festival/show');
+  await page.waitForSelector('.block.perform [data-livestage="fullscreen"]');
   const view = page.locator('.block.perform');
   const fsBtn = page.locator('.block.perform .toolbar [data-livestage="fullscreen"]');
   const projBtn = page.locator('.block.perform .toolbar [data-livestage="projection"]');
