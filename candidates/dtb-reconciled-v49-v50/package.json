@@ -1,0 +1,14 @@
+{
+  "name": "drop-the-beat",
+  "version": "0.2.0-test",
+  "private": true,
+  "description": "Drop the Beat \u2014 playable local test build (plain HTML/CSS/JS, no runtime dependencies).",
+  "type": "module",
+  "scripts": {
+    "serve": "node tools/serve.mjs 8080",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:browser": "node --test --test-timeout=1800000 --test-concurrency=1 tests/browser/*.test.mjs",
+    "fixtures": "node tests/fixtures/make-fixtures.mjs",
+    "build": "node tools/build-standalone.mjs"
+  }
+}

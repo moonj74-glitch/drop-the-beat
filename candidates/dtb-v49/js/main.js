@@ -1,0 +1,45 @@
+// Drop the Beat — entry point.
+import { app, boot, onChange } from './ui/app.js';
+import { buildShell, applySettings } from './ui/shell.js';
+import { startRouter } from './ui/router.js';
+import { installPointerGuard } from './ui/guard.js';
+import { engine } from './audio/engine.js';
+import { openConflictDialog } from './ui/views/data.js';
+
+async function start() {
+  installPointerGuard();
+  const { main } = buildShell(document.getElementById('app'));
+  // A user action unlocks audio; only Play starts the transport.
+  const unlock = () => engine.unlock();
+  document.addEventListener('pointerup', unlock, { capture: true });
+  document.addEventListener('keydown', unlock, { capture: true });
+  await boot();
+  applySettings();
+  let conflictShown = false;
+  onChange((kind) => {
+    if (kind === 'save' && app.save.status === 'conflict' && !conflictShown) { conflictShown = true; openConflictDialog(); }
+    if (app.save.status !== 'conflict') conflictShown = false;
+  });
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applySettings);
+  startRouter(main);
+  if (new URLSearchParams(location.search).has('test')) {
+    const mods = {
+      app, engine,
+      app_mod: await import('./ui/app.js'),
+      model: await import('./core/model.js'),
+      workspace: await import('./core/workspace.js'),
+      timeline: await import('./core/timeline.js'),
+      wav: await import('./audio/wav.js'),
+      graph: await import('./audio/graph.js'),
+      build: await import('./core/build.js'),
+    };
+    window.__dtb = mods;
+  }
+  // Offline support (network first; see sw.js). Skipped with ?nosw and on file: URLs.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !new URLSearchParams(location.search).has('nosw')) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
+  }
+  document.documentElement.dataset.ready = 'true';
+}
+
+start();
