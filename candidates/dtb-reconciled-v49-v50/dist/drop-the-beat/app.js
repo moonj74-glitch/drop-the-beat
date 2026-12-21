@@ -6683,6 +6683,109 @@
 
   // js/ui/exporter.js
   init_wav();
+
+  // js/core/midi.js
+  init_constants();
+  init_timeline();
+  init_names();
+  var CHANNEL = Object.freeze({ kick: 9, snare: 9, clap: 9, hatC: 9, hatO: 9, perc: 9, bass: 0, melody: 1, harmony: 2 });
+  var DRUM_NOTES = Object.freeze({
+    "dtb.kick.v1": 36,
+    "dtb.snare.v1": 38,
+    "dtb.clap.v1": 39,
+    "dtb.hatc.v1": 42,
+    "dtb.hato.v1": 46,
+    "dtb.clave.v1": 75,
+    "dtb.cowbell.v1": 56,
+    "dtb.shaker.v1": 70
+  });
+  var GM_PROGRAM = Object.freeze({
+    "dtb.bass.v1": 38,
+    "dtb.sub.v1": 38,
+    "dtb.lead.v1": 80,
+    "dtb.square.v1": 80,
+    "dtb.pluck.v1": 45,
+    "dtb.keys.v1": 4,
+    "dtb.pad.v1": 88
+  });
+  var ascii = (s2) => Array.from(s2, (ch) => ch.charCodeAt(0) & 127);
+  var u16 = (n) => [n >>> 8 & 255, n & 255];
+  var u32 = (n) => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255];
+  function varint(n) {
+    const out = [n & 127];
+    n = Math.floor(n / 128);
+    while (n > 0) {
+      out.unshift(n & 127 | 128);
+      n = Math.floor(n / 128);
+    }
+    return out;
+  }
+  var meta = (type, data) => [255, type, ...varint(data.length), ...data];
+  function tempoBytes(tempo) {
+    const us = Math.round(6e7 / tempo);
+    return [us >>> 16 & 255, us >>> 8 & 255, us & 255];
+  }
+  function serializeTrack(events) {
+    const out = [];
+    let last = 0;
+    for (const e of events) {
+      out.push(...varint(e.tick - last), ...e.bytes);
+      last = e.tick;
+    }
+    out.push(0, 255, 47, 0);
+    return out;
+  }
+  function chunk(id, body) {
+    return [...ascii(id), ...u32(body.length), ...body];
+  }
+  function encodeMidi(creation, timeline) {
+    const spt = timeline.secPerTick;
+    const toTick = (sec) => Math.round(sec / spt);
+    const conductor = [
+      { tick: 0, bytes: meta(3, ascii(renderName(creation.name))) },
+      { tick: 0, bytes: meta(81, tempoBytes(creation.tempo)) }
+    ];
+    let meterKey = null;
+    for (const bar of timeline.bars) {
+      const key = `${bar.meter.num}/${bar.meter.den}`;
+      if (key === meterKey) continue;
+      meterKey = key;
+      conductor.push({ tick: toTick(bar.t), bytes: meta(88, [bar.meter.num, Math.round(Math.log2(bar.meter.den)), 24, 8]) });
+    }
+    conductor.sort((a, b) => a.tick - b.tick);
+    const bodies = TRACK_IDS.map((id) => {
+      const chan = CHANNEL[id];
+      const events = [];
+      const mine = timeline.events.filter((e) => e.track === id);
+      if (mine.length && !DRUM_TRACKS.includes(id) && GM_PROGRAM[mine[0].sound] !== void 0) {
+        events.push({ tick: 0, ord: -1, bytes: [192 | chan, GM_PROGRAM[mine[0].sound]] });
+      }
+      for (const ev of mine) {
+        const on = toTick(ev.t);
+        const off = on + Math.max(1, Math.round(ev.dur / spt));
+        const vel = Math.min(127, Math.max(1, Math.round(ev.vel * 127)));
+        const pitch = ev.midi !== void 0 ? ev.midi : DRUM_NOTES[ev.sound] ?? 60;
+        events.push({ tick: on, ord: 1, bytes: [144 | chan, pitch, vel] });
+        events.push({ tick: off, ord: 0, bytes: [128 | chan, pitch, 64] });
+      }
+      events.sort((a, b) => a.tick - b.tick || a.ord - b.ord);
+      return serializeTrack([{ tick: 0, bytes: meta(3, ascii(TRACK_LABELS[id])) }, ...events]);
+    });
+    const tracks = [serializeTrack(conductor), ...bodies];
+    const all = [...ascii("MThd"), ...u32(6), ...u16(1), ...u16(tracks.length), ...u16(PPQ)];
+    for (const body of tracks) all.push(...chunk("MTrk", body));
+    return Uint8Array.from(all);
+  }
+  function exportMidi(creation, { scope: scope2 = "pattern", patternId, loops = 1 } = {}) {
+    const timeline = buildTimeline(creation, { scope: scope2, patternId, loops });
+    if (!timeline.events.length) {
+      return { state: "FAILED", reason: "empty", message: "There are no notes to export." };
+    }
+    const bytes = encodeMidi(creation, timeline);
+    return { state: "READY", bytes, revision: creation.revision, eventCount: timeline.events.length, musicEnd: timeline.musicEnd };
+  }
+
+  // js/ui/exporter.js
   init_names();
   init_codes();
   init_app();
@@ -6738,6 +6841,8 @@
       const kids = [opts];
       if (state.busy) kids.push(h("p", { class: "status", role: "status", "aria-busy": "true" }, "Rendering\u2026"));
       else kids.push(button(state.result ? "Render again" : "Render WAV", () => run(), { class: "btn primary", "data-action": "render" }));
+      kids.push(button("Download MIDI", () => downloadMidi(getCreation2()), { class: "btn", "data-action": "download-midi" }));
+      kids.push(h("p", { class: "small muted", "data-midi-status": "" }, ""));
       const r = state.result;
       if (r && !state.busy) {
         if (r.state === "READY" && !stale) {
@@ -6809,6 +6914,16 @@
       }
       downloadBlob(`${fileSafe(renderName(c.name))}.wav`, r.blob);
       statusEl().textContent = "Handed to your browser\u2019s downloads. On iPhone, look in the Files app (Downloads).";
+    }
+    function downloadMidi(c) {
+      const r = exportMidi(c, { scope: state.scope, loops: state.loops });
+      const el = box.querySelector("[data-midi-status]");
+      if (r.state !== "READY") {
+        if (el) el.textContent = r.message;
+        return;
+      }
+      downloadBlob(`${fileSafe(renderName(c.name))}.mid`, new Blob([r.bytes], { type: "audio/midi" }));
+      if (el) el.textContent = "Handed to your browser\u2019s downloads. On iPhone, look in the Files app (Downloads).";
     }
     render();
     let lastRevision = c0.revision;
@@ -8600,7 +8715,7 @@
                 o.decay = Number(e.target.value);
                 o.heard = false;
                 value.textContent = `${o.decay.toFixed(2)} s`;
-                status.textContent = statusText();
+                status.textContent = statusText2();
                 ctx.changed();
               } }
             })
@@ -8616,19 +8731,20 @@
             onHeard: () => {
               if (captured === o.decay) {
                 o.heard = true;
-                status.textContent = statusText();
+                status.textContent = statusText2();
                 ctx.changed();
               }
             }
           }),
           status
         );
-        status.textContent = statusText();
-        function statusText() {
+        status.textContent = statusText2();
+        function statusText2() {
           const okNow = key === "short" ? o.decay <= 0.2 : o.decay >= 0.6;
           if (!okNow) return `Needs ${need}.`;
           return o.heard ? `\u2713 ${title} heard (${o.decay.toFixed(2)} s).` : "Now listen to it.";
         }
+        void okDecay;
       }
       const status = h("p", { class: "small", "aria-live": "polite" });
       render();
@@ -8769,7 +8885,7 @@
     function render(current = -1) {
       setlist.replaceChildren(...sections.map((sec, i) => h(
         "li",
-        { class: [i === current ? "live" : "", i < current ? "done" : ""] },
+        { class: [i === current ? "live" : "", i < current || current < 0 && s2.done ? "done" : ""] },
         `${ROLE_LABELS[sec.role]} \u2014 pattern \xD7${sec.repeats}`
       )));
       if (current >= 0) {
@@ -11369,6 +11485,928 @@
       toast(`\u2728 ${GOLD_NEWS}`);
       announce(GOLD_NEWS);
     });
+  }
+
+  // js/ui/livestage.js
+  var PROJECTION_CLASS = "dtb-projection";
+  var CONTROLS_ATTR = "data-livestage";
+  var STRINGS = Object.freeze({
+    fullscreen: "Fullscreen",
+    // DRAFT WORDING — awaiting Jason's review
+    exitFullscreen: "Exit fullscreen",
+    // DRAFT WORDING — awaiting Jason's review
+    fullscreenUnavailable: "Fullscreen unavailable",
+    // DRAFT WORDING — awaiting Jason's review
+    fullscreenUnsupportedNote: "Fullscreen is not supported in this browser.",
+    // DRAFT WORDING — awaiting Jason's review
+    fullscreenBlockedNote: "The browser blocked fullscreen. Try again with a click or key press.",
+    // DRAFT WORDING — awaiting Jason's review
+    projectionOff: "Projection: off",
+    // DRAFT WORDING — awaiting Jason's review
+    projectionOn: "Projection: on",
+    // DRAFT WORDING — awaiting Jason's review
+    projectionOnAnnounce: "Projection on. Large print for the stage.",
+    // DRAFT WORDING — awaiting Jason's review
+    projectionOffAnnounce: "Projection off."
+    // DRAFT WORDING — awaiting Jason's review
+  });
+  function fullscreenSupported(doc) {
+    const el = doc && doc.documentElement;
+    return !!(el && typeof el.requestFullscreen === "function" && typeof doc.exitFullscreen === "function");
+  }
+  function fullscreenLabel(active2, supported) {
+    if (!supported) return STRINGS.fullscreenUnavailable;
+    return active2 ? STRINGS.exitFullscreen : STRINGS.fullscreen;
+  }
+  function projectionLabel(on) {
+    return on ? STRINGS.projectionOn : STRINGS.projectionOff;
+  }
+  var PROJECTION_CSS = `
+.block.perform .livestage-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.block.perform .livestage-status { flex-basis: 100%; }
+.block.perform.dtb-projection { font-size: 1.2rem; }
+.block.perform.dtb-projection .stage { width: calc(100% + 2rem); margin-left: -1rem; }
+.block.perform.dtb-projection .now-playing { font-size: 1.6rem; font-weight: 700; color: #ffffff; }
+.block.perform.dtb-projection .setlist { font-size: 1.35rem; }
+.block.perform.dtb-projection .feedback { font-size: 1.3rem; font-weight: 700; color: #ffffff; }
+.block.perform.dtb-projection .toolbar .btn { font-size: 1.1rem; padding: .55rem .9rem; }
+.block.perform.dtb-projection .muted { color: var(--text); }
+.block.perform.dtb-projection > p.small.muted { display: none; }
+`.trim();
+  var activeCleanup = null;
+  function initLiveStage(root) {
+    if (typeof document === "undefined") return () => {
+    };
+    if (activeCleanup) return activeCleanup;
+    const host = root || document.getElementById("app") || document.body;
+    if (!host) return () => {
+    };
+    const removeStyles = injectStyles(document);
+    let current = null;
+    const observer = new MutationObserver(() => scan());
+    observer.observe(host, { childList: true, subtree: true });
+    function scan() {
+      const view = host.querySelector(".block.perform");
+      if (current && current.view === view) return;
+      teardown();
+      if (view) current = attach(view);
+    }
+    function attach(view) {
+      const toolbar = view.querySelector(".toolbar");
+      if (!toolbar) return null;
+      const supported = fullscreenSupported(document);
+      const status = h("span", { class: "livestage-status small", role: "status", "aria-live": "polite" });
+      const fsBtn = button(fullscreenLabel(false, supported), () => {
+        void toggleFullscreen(status);
+      }, {
+        class: "btn small",
+        [CONTROLS_ATTR]: "fullscreen",
+        "aria-pressed": "false"
+      });
+      if (!supported) {
+        fsBtn.disabled = true;
+        status.textContent = STRINGS.fullscreenUnsupportedNote;
+      }
+      const projBtn = button(projectionLabel(false), () => toggleProjection(view, projBtn), {
+        class: "btn small",
+        [CONTROLS_ATTR]: "projection",
+        "aria-pressed": "false"
+      });
+      const controls = h("span", { class: "livestage-controls", [CONTROLS_ATTR]: "controls" }, fsBtn, projBtn, status);
+      toolbar.appendChild(controls);
+      const onFsChange = () => {
+        const on = !!document.fullscreenElement;
+        fsBtn.textContent = fullscreenLabel(on, supported);
+        fsBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      };
+      document.addEventListener("fullscreenchange", onFsChange);
+      return { view, controls, onFsChange, heldFullscreen: false };
+    }
+    async function toggleFullscreen(status) {
+      if (!fullscreenSupported(document)) {
+        status.textContent = STRINGS.fullscreenUnsupportedNote;
+        return;
+      }
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else {
+          await document.documentElement.requestFullscreen();
+          if (current) current.heldFullscreen = true;
+        }
+      } catch {
+        status.textContent = STRINGS.fullscreenBlockedNote;
+        announce(STRINGS.fullscreenBlockedNote);
+      }
+    }
+    function toggleProjection(view, btn) {
+      const on = !view.classList.contains(PROJECTION_CLASS);
+      view.classList.toggle(PROJECTION_CLASS, on);
+      btn.textContent = projectionLabel(on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      announce(on ? STRINGS.projectionOnAnnounce : STRINGS.projectionOffAnnounce);
+    }
+    function teardown() {
+      if (!current) return;
+      const { view, controls, onFsChange, heldFullscreen } = current;
+      current = null;
+      document.removeEventListener("fullscreenchange", onFsChange);
+      controls.remove();
+      view.classList.remove(PROJECTION_CLASS);
+      if (heldFullscreen && document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        document.exitFullscreen().catch(() => {
+        });
+      }
+    }
+    scan();
+    activeCleanup = () => {
+      observer.disconnect();
+      teardown();
+      removeStyles();
+      activeCleanup = null;
+    };
+    return activeCleanup;
+  }
+  function injectStyles(doc) {
+    try {
+      if (typeof doc.adoptedStyleSheets !== "undefined" && typeof CSSStyleSheet === "function") {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(PROJECTION_CSS);
+        doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+        return () => {
+          doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s2) => s2 !== sheet);
+        };
+      }
+    } catch {
+    }
+    const el = doc.createElement("style");
+    el.setAttribute(CONTROLS_ATTR, "styles");
+    el.textContent = PROJECTION_CSS;
+    doc.head.appendChild(el);
+    return () => el.remove();
+  }
+  if (typeof document !== "undefined" && typeof window !== "undefined") {
+    const start2 = () => {
+      initLiveStage();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2, { once: true });
+    else start2();
+  }
+
+  // js/core/arrangement.js
+  init_constants();
+  init_model();
+  init_music();
+  function secPerTickOf(tempo) {
+    return 60 / (tempo * PPQ);
+  }
+  function arrangementStages(c) {
+    if (!c || !Array.isArray(c.sections) || !c.sections.length) return [];
+    const spt = secPerTickOf(c.tempo);
+    const stages = [];
+    let bar = 0;
+    let tick = 0;
+    c.sections.forEach((s2, i) => {
+      const p = getPattern(c, s2.pattern);
+      const ticks = p ? patternTicks(p) * s2.repeats : 0;
+      const bars = p ? p.bars * s2.repeats : 0;
+      stages.push({
+        index: i,
+        sectionId: s2.id,
+        role: s2.role,
+        roleLabel: ROLE_LABELS[s2.role] || s2.role || "Section",
+        patternId: s2.pattern,
+        repeats: s2.repeats,
+        bars,
+        startBar: bar,
+        endBar: bar + bars,
+        startSec: tick * spt,
+        endSec: (tick + ticks) * spt,
+        missing: !p
+      });
+      bar += bars;
+      tick += ticks;
+    });
+    return stages;
+  }
+  function chipState(index, current) {
+    if (!Number.isInteger(current) || current < 0) return "todo";
+    if (index < current) return "done";
+    if (index === current) return "live";
+    return "todo";
+  }
+
+  // js/ui/arrangement.js
+  var PANEL_ATTR = "data-arrangement";
+  var PANEL_CLASS = "dtb-arrangement";
+  var STRINGS2 = Object.freeze({
+    title: "Arrangement progression",
+    // DRAFT WORDING — awaiting Jason's review
+    ready: "Ready when you are.",
+    // DRAFT WORDING — awaiting Jason's review
+    showComplete: "Show complete \u2014 every stage played.",
+    // DRAFT WORDING — awaiting Jason's review
+    stageWord: "Stage",
+    // DRAFT WORDING — awaiting Jason's review
+    ofWord: "of",
+    // DRAFT WORDING — awaiting Jason's review
+    chipDone: "played",
+    // DRAFT WORDING — awaiting Jason's review
+    chipLive: "now playing",
+    // DRAFT WORDING — awaiting Jason's review
+    chipTodo: "upcoming",
+    // DRAFT WORDING — awaiting Jason's review
+    liveAnnounce: "Now playing stage"
+    // DRAFT WORDING — awaiting Jason's review
+  });
+  function statusText(stages, current) {
+    const total = Array.isArray(stages) ? stages.length : 0;
+    if (!total) return "";
+    if (!Number.isInteger(current) || current < 0) return STRINGS2.ready;
+    if (current >= total) return STRINGS2.showComplete;
+    const label = stages[current] && stages[current].roleLabel ? stages[current].roleLabel : `stage ${current + 1}`;
+    return `${STRINGS2.stageWord} ${current + 1} ${STRINGS2.ofWord} ${total} \u2014 ${label}.`;
+  }
+  function roleLabelFromText(text) {
+    const t = typeof text === "string" ? text : "";
+    const dash = t.indexOf("\u2014");
+    return (dash >= 0 ? t.slice(0, dash) : t).trim();
+  }
+  function readStages(items) {
+    if (!Array.isArray(items)) return { stages: [], current: -1 };
+    const live = items.findIndex((x) => x && x.live === true);
+    const current = live < 0 && items.length && items.every((x) => x && x.done === true) ? items.length : live;
+    const stages = items.map((it, i) => ({
+      index: i,
+      label: typeof it.text === "string" ? it.text : "",
+      roleLabel: typeof it.roleLabel === "string" ? it.roleLabel : roleLabelFromText(it.text),
+      state: chipState(i, current)
+    }));
+    return { stages, current };
+  }
+  var ARRANGEMENT_CSS = `
+.block.perform .dtb-arrangement { margin: .6rem 0; }
+.block.perform .dtb-arrangement .dtb-arrangement-title { font-weight: 700; margin: 0 0 .3rem; }
+.block.perform .dtb-arrangement .dtb-arrangement-status { margin: 0 0 .4rem; }
+.block.perform .dtb-arrangement ol { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.block.perform .dtb-arrangement li { border: 1px solid currentColor; border-radius: .4rem; padding: .15rem .5rem; font-size: .9rem; }
+.block.perform .dtb-arrangement li[data-state="done"] { opacity: .55; }
+.block.perform .dtb-arrangement li[data-state="live"] { font-weight: 700; outline: 2px solid currentColor; }
+.block.perform .dtb-arrangement li .dtb-chip-state { font-size: .75rem; opacity: .8; margin-left: .35rem; }
+`.trim();
+  var activeCleanup2 = null;
+  function initArrangementProgression(root) {
+    if (typeof document === "undefined") return () => {
+    };
+    if (activeCleanup2) return activeCleanup2;
+    const host = root || document.getElementById("app") || document.body;
+    if (!host) return () => {
+    };
+    const removeStyles = injectStyles2(document);
+    let current = null;
+    const observer = new MutationObserver(() => scan());
+    observer.observe(host, { childList: true, subtree: true });
+    function scan() {
+      const view = host.querySelector(".block.perform");
+      if (current && current.view === view) return;
+      teardown();
+      if (view) current = attach(view);
+    }
+    function attach(view) {
+      const setlist = view.querySelector("ol.setlist");
+      if (!setlist) return null;
+      const status = h("p", { class: "dtb-arrangement-status small", role: "status", "aria-live": "polite" });
+      const chips = h("ol", { "aria-label": STRINGS2.title });
+      const panel = h(
+        "div",
+        { class: PANEL_CLASS, [PANEL_ATTR]: "panel" },
+        h("p", { class: "dtb-arrangement-title small" }, STRINGS2.title),
+        status,
+        chips
+      );
+      setlist.insertAdjacentElement("afterend", panel);
+      const listObserver = new MutationObserver(() => refresh());
+      listObserver.observe(setlist, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+      function items() {
+        return Array.from(setlist.querySelectorAll("li")).map((li) => ({
+          text: li.textContent,
+          roleLabel: roleLabelFromText(li.textContent),
+          live: li.classList.contains("live"),
+          done: li.classList.contains("done")
+        }));
+      }
+      let lastCurrent = -2;
+      function refresh() {
+        const { stages, current: cur } = readStages(items());
+        status.textContent = statusText(stages, cur);
+        chips.replaceChildren(...stages.map((s2) => h(
+          "li",
+          { "data-state": s2.state },
+          s2.label,
+          h("span", { class: "dtb-chip-state" }, stateWord(s2.state))
+        )));
+        if (cur !== lastCurrent && cur >= 0 && cur < stages.length) {
+          lastCurrent = cur;
+          announce(`${STRINGS2.liveAnnounce} ${cur + 1} ${STRINGS2.ofWord} ${stages.length}: ${stages[cur].roleLabel}.`);
+        }
+        if (cur < 0) lastCurrent = -2;
+      }
+      function stateWord(state) {
+        return state === "done" ? STRINGS2.chipDone : state === "live" ? STRINGS2.chipLive : STRINGS2.chipTodo;
+      }
+      refresh();
+      return { view, panel, listObserver };
+    }
+    function teardown() {
+      if (!current) return;
+      const { panel, listObserver } = current;
+      current = null;
+      listObserver.disconnect();
+      panel.remove();
+    }
+    scan();
+    activeCleanup2 = () => {
+      observer.disconnect();
+      teardown();
+      removeStyles();
+      activeCleanup2 = null;
+    };
+    return activeCleanup2;
+  }
+  function injectStyles2(doc) {
+    try {
+      if (typeof doc.adoptedStyleSheets !== "undefined" && typeof CSSStyleSheet === "function") {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(ARRANGEMENT_CSS);
+        doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+        return () => {
+          doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s2) => s2 !== sheet);
+        };
+      }
+    } catch {
+    }
+    const el = doc.createElement("style");
+    el.setAttribute(PANEL_ATTR, "styles");
+    el.textContent = ARRANGEMENT_CSS;
+    doc.head.appendChild(el);
+    return () => el.remove();
+  }
+  if (typeof document !== "undefined" && typeof window !== "undefined") {
+    const start2 = () => {
+      initArrangementProgression();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2, { once: true });
+    else start2();
+  }
+
+  // js/ui/audiosetup.js
+  init_app();
+  init_engine();
+
+  // js/core/audiosetup.js
+  var LATENCY_OFFSET_LIMIT_MS = 500;
+  function clampLatencyOffsetMs(ms) {
+    const n = Number(ms);
+    if (!Number.isFinite(n)) return 0;
+    return Math.min(LATENCY_OFFSET_LIMIT_MS, Math.max(-LATENCY_OFFSET_LIMIT_MS, Math.round(n)));
+  }
+  function applyLatencyOffsetSec(sec, offsetMs) {
+    const s2 = Number(sec);
+    if (!Number.isFinite(s2)) return 0;
+    return s2 - clampLatencyOffsetMs(offsetMs) / 1e3;
+  }
+  function outputDevices(devices) {
+    if (!Array.isArray(devices)) return [];
+    return devices.filter((d) => d && d.kind === "audiooutput").map((d, i) => ({
+      id: typeof d.deviceId === "string" ? d.deviceId : "",
+      label: typeof d.label === "string" && d.label.trim() ? d.label.trim() : `Audio output ${i + 1}`
+    }));
+  }
+  function interfaceSupport(nav) {
+    const md = nav && nav.mediaDevices;
+    return { canList: !!(md && typeof md.enumerateDevices === "function") };
+  }
+  function canSelectSink(ctx) {
+    return !!(ctx && typeof ctx.setSinkId === "function");
+  }
+  function clampMonitorPercent(p) {
+    const n = Number(p);
+    if (!Number.isFinite(n)) return 100;
+    return Math.min(100, Math.max(0, Math.round(n)));
+  }
+  function monitorGain(on, percent) {
+    return on === true ? clampMonitorPercent(percent) / 100 : 0;
+  }
+  function monitoredVolume(volumeSetting, on, percent) {
+    const v = Number(volumeSetting);
+    const base = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8;
+    return on === true ? base * monitorGain(on, percent) : base;
+  }
+
+  // js/ui/audiosetup.js
+  var PANEL_ATTR2 = "data-audiosetup";
+  var PANEL_CLASS2 = "dtb-audiosetup";
+  var STRINGS3 = Object.freeze({
+    summary: "Audio setup",
+    // DRAFT WORDING — awaiting Jason's review
+    interfaceLabel: "Audio output",
+    // DRAFT WORDING — awaiting Jason's review
+    interfaceDefault: "System default",
+    // DRAFT WORDING — awaiting Jason's review
+    interfaceUnavailable: "No audio output list is available in this browser, so no interface can be selected here.",
+    // DRAFT WORDING — awaiting Jason's review
+    interfaceEmpty: "No audio outputs were reported by this browser.",
+    // DRAFT WORDING — awaiting Jason's review
+    sinkNeedsAudio: "Start a sound first, then choose an output.",
+    // DRAFT WORDING — awaiting Jason's review
+    sinkUnsupported: "This browser cannot route audio to a chosen output, so the selection was not applied.",
+    // DRAFT WORDING — awaiting Jason's review
+    sinkSelected: "Output selected. Hardware behavior is unverified on this device.",
+    // DRAFT WORDING — awaiting Jason's review
+    sinkFailed: "The browser refused that output. The previous output is still in use.",
+    // DRAFT WORDING — awaiting Jason's review
+    sinkRestoreFailed: "The browser could not restore the previous audio output. Check Audio setup before listening again.",
+    // DRAFT WORDING — awaiting Jason's review
+    latencyLabel: "Playhead latency offset",
+    // DRAFT WORDING — awaiting Jason's review
+    latencyNote: "The browser\u2019s reported output latency is compensated automatically. This offset moves the playhead display only; it never changes audio timing. Hardware latency is unverified on this device.",
+    // DRAFT WORDING — awaiting Jason's review
+    positionStopped: "Playhead: stopped.",
+    // DRAFT WORDING — awaiting Jason's review
+    monitorLabel: "Monitoring",
+    // DRAFT WORDING — awaiting Jason's review
+    monitorOn: "Monitor on",
+    // DRAFT WORDING — awaiting Jason's review
+    monitorOff: "Monitor off",
+    // DRAFT WORDING — awaiting Jason's review
+    monitorLevelLabel: "Monitor level",
+    // DRAFT WORDING — awaiting Jason's review
+    monitorNote: "Monitoring here scales the game\u2019s own listening volume \u2014 this build has no separate monitor output. No audio hardware was available on this device, so monitoring behavior is unverified.",
+    // DRAFT WORDING — awaiting Jason's review
+    visitNote: "These settings last for this visit only and are not saved."
+    // DRAFT WORDING — awaiting Jason's review
+  });
+  function formatOffsetMs(ms) {
+    const v = clampLatencyOffsetMs(ms);
+    if (v === 0) return "0 ms";
+    return `${v > 0 ? "+" : ""}${v} ms`;
+  }
+  function monitorLabel(on, percent) {
+    return on === true ? `${STRINGS3.monitorOn} \xB7 ${clampMonitorPercent(percent)}%` : STRINGS3.monitorOff;
+  }
+  function positionText(pos, offsetMs) {
+    if (!pos || !Number.isFinite(pos.t)) return STRINGS3.positionStopped;
+    const shown = applyLatencyOffsetSec(pos.t, offsetMs);
+    return `Playhead: ${shown.toFixed(1)} s (offset ${formatOffsetMs(offsetMs)}).`;
+  }
+  var AUDIOSETUP_CSS = `
+.block.perform .dtb-audiosetup { flex-basis: 100%; margin-top: .4rem; }
+.block.perform .dtb-audiosetup summary { cursor: pointer; font-weight: 700; }
+.block.perform .dtb-audiosetup .dtb-audiosetup-body { display: grid; gap: .5rem; margin-top: .4rem; }
+.block.perform .dtb-audiosetup label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.block.perform .dtb-audiosetup .dtb-audiosetup-note { margin: 0; }
+`.trim();
+  var activeCleanup3 = null;
+  var sinkQueue = Promise.resolve();
+  function initAudioSetup(root) {
+    if (typeof document === "undefined") return () => {
+    };
+    if (activeCleanup3) return activeCleanup3;
+    const host = root || document.getElementById("app") || document.body;
+    if (!host) return () => {
+    };
+    const removeStyles = injectStyles3(document);
+    let current = null;
+    const observer = new MutationObserver(() => scan());
+    observer.observe(host, { childList: true, subtree: true });
+    function scan() {
+      const view = host.querySelector(".block.perform");
+      if (current && current.view === view) return;
+      teardown();
+      if (view) current = attach(view);
+    }
+    function attach(view) {
+      const toolbar = view.querySelector(".toolbar");
+      if (!toolbar) return null;
+      const state = { offsetMs: 0, monitorOn: false, monitorPercent: 100, sinkId: "" };
+      let disposed = false;
+      let sinkContext = null;
+      let priorSink = "";
+      let sinkChanged = false;
+      const position = h("p", { class: "dtb-audiosetup-note small muted", "data-audiosetup-position": "" }, STRINGS3.positionStopped);
+      const sinkSelect = h(
+        "select",
+        { "data-audiosetup-sink": "", "aria-label": STRINGS3.interfaceLabel },
+        h("option", { value: "" }, STRINGS3.interfaceDefault)
+      );
+      const sinkStatus = h("p", { class: "dtb-audiosetup-note small muted", role: "status", "aria-live": "polite" });
+      async function refreshDevices() {
+        if (!interfaceSupport(navigator).canList) {
+          sinkSelect.disabled = true;
+          sinkStatus.textContent = STRINGS3.interfaceUnavailable;
+          return;
+        }
+        let devices = [];
+        try {
+          devices = outputDevices(await navigator.mediaDevices.enumerateDevices());
+        } catch {
+          sinkSelect.disabled = true;
+          sinkStatus.textContent = STRINGS3.interfaceUnavailable;
+          return;
+        }
+        const list = devices.filter((d) => d.id);
+        if (!list.length) {
+          sinkSelect.disabled = true;
+          sinkStatus.textContent = STRINGS3.interfaceEmpty;
+          return;
+        }
+        sinkSelect.replaceChildren(
+          h("option", { value: "" }, STRINGS3.interfaceDefault),
+          ...list.map((d) => h("option", { value: d.id }, d.label))
+        );
+        sinkSelect.disabled = false;
+        sinkStatus.textContent = "";
+      }
+      async function chooseSink(id) {
+        const ctx = engine.ctx;
+        if (!ctx) {
+          sinkStatus.textContent = STRINGS3.sinkNeedsAudio;
+          sinkSelect.value = state.sinkId;
+          return;
+        }
+        if (!canSelectSink(ctx)) {
+          sinkStatus.textContent = STRINGS3.sinkUnsupported;
+          sinkSelect.value = state.sinkId;
+          return;
+        }
+        sinkSelect.disabled = true;
+        sinkQueue = sinkQueue.then(async () => {
+          if (disposed || engine.ctx !== ctx) {
+            if (!disposed) sinkSelect.disabled = false;
+            return;
+          }
+          if (sinkContext !== ctx) {
+            sinkContext = ctx;
+            priorSink = ctx.sinkId ?? "";
+            state.sinkId = typeof priorSink === "string" ? priorSink : "";
+          }
+          try {
+            await ctx.setSinkId(id);
+            sinkChanged = true;
+            state.sinkId = id;
+            if (!disposed) {
+              sinkStatus.textContent = STRINGS3.sinkSelected;
+              announce(STRINGS3.sinkSelected);
+            }
+          } catch {
+            if (!disposed) {
+              sinkSelect.value = state.sinkId;
+              sinkStatus.textContent = STRINGS3.sinkFailed;
+              announce(STRINGS3.sinkFailed);
+            }
+          } finally {
+            if (!disposed) sinkSelect.disabled = false;
+          }
+        });
+        await sinkQueue;
+      }
+      sinkSelect.addEventListener("change", () => {
+        void chooseSink(sinkSelect.value);
+      });
+      void refreshDevices();
+      const offsetValue = h("span", { class: "value" }, formatOffsetMs(0));
+      const offsetSlider = h("input", {
+        type: "range",
+        min: String(-LATENCY_OFFSET_LIMIT_MS),
+        max: String(LATENCY_OFFSET_LIMIT_MS),
+        step: "10",
+        value: "0",
+        "data-audiosetup-offset": "",
+        "aria-label": STRINGS3.latencyLabel,
+        on: { input: (e) => {
+          state.offsetMs = clampLatencyOffsetMs(e.target.value);
+          offsetValue.textContent = formatOffsetMs(state.offsetMs);
+          updatePosition();
+        } }
+      });
+      const monitorValue = h("span", { class: "value" }, monitorLabel(state.monitorOn, state.monitorPercent));
+      const monitorBox = h("input", {
+        type: "checkbox",
+        "data-audiosetup-monitor": "",
+        on: { change: (e) => {
+          state.monitorOn = e.target.checked === true;
+          applyMonitor();
+        } }
+      });
+      const monitorSlider = h("input", {
+        type: "range",
+        min: "0",
+        max: "100",
+        step: "5",
+        value: "100",
+        "data-audiosetup-monitor-level": "",
+        "aria-label": STRINGS3.monitorLevelLabel,
+        on: { input: (e) => {
+          state.monitorPercent = clampMonitorPercent(e.target.value);
+          applyMonitor();
+        } }
+      });
+      function baseVolume() {
+        const s2 = app.ws && app.ws.settings;
+        return s2 && Number.isFinite(Number(s2.volume)) ? Number(s2.volume) : 0.8;
+      }
+      function applyMonitor() {
+        engine.setListeningGain(monitoredVolume(baseVolume(), state.monitorOn, state.monitorPercent));
+        monitorValue.textContent = monitorLabel(state.monitorOn, state.monitorPercent);
+      }
+      function updatePosition() {
+        position.textContent = positionText(engine.position(), state.offsetMs);
+      }
+      const timer = setInterval(updatePosition, 250);
+      const panel = h(
+        "details",
+        { class: PANEL_CLASS2, [PANEL_ATTR2]: "panel" },
+        h("summary", null, STRINGS3.summary),
+        h(
+          "div",
+          { class: "dtb-audiosetup-body" },
+          h("label", null, h("span", null, STRINGS3.interfaceLabel), sinkSelect),
+          sinkStatus,
+          h("label", null, h("span", null, `${STRINGS3.latencyLabel} `), offsetSlider, offsetValue),
+          h("p", { class: "dtb-audiosetup-note small muted" }, STRINGS3.latencyNote),
+          position,
+          h("label", null, monitorBox, h("span", null, STRINGS3.monitorLabel), monitorSlider, monitorValue),
+          h("p", { class: "dtb-audiosetup-note small muted" }, STRINGS3.monitorNote),
+          h("p", { class: "dtb-audiosetup-note small muted" }, STRINGS3.visitNote)
+        )
+      );
+      toolbar.appendChild(panel);
+      function restoreVisitSettings() {
+        disposed = true;
+        if (state.monitorOn) engine.setListeningGain(baseVolume());
+        sinkQueue = sinkQueue.then(async () => {
+          if (!sinkChanged || engine.ctx !== sinkContext) return;
+          try {
+            await sinkContext.setSinkId(priorSink);
+          } catch {
+            toast(STRINGS3.sinkRestoreFailed);
+            announce(STRINGS3.sinkRestoreFailed);
+          }
+        });
+      }
+      return { view, panel, timer, restoreVisitSettings };
+    }
+    function teardown() {
+      if (!current) return;
+      const { panel, timer, restoreVisitSettings } = current;
+      current = null;
+      clearInterval(timer);
+      restoreVisitSettings();
+      panel.remove();
+    }
+    scan();
+    activeCleanup3 = () => {
+      observer.disconnect();
+      teardown();
+      removeStyles();
+      activeCleanup3 = null;
+    };
+    return activeCleanup3;
+  }
+  function injectStyles3(doc) {
+    try {
+      if (typeof doc.adoptedStyleSheets !== "undefined" && typeof CSSStyleSheet === "function") {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(AUDIOSETUP_CSS);
+        doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+        return () => {
+          doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s2) => s2 !== sheet);
+        };
+      }
+    } catch {
+    }
+    const el = doc.createElement("style");
+    el.setAttribute(PANEL_ATTR2, "styles");
+    el.textContent = AUDIOSETUP_CSS;
+    doc.head.appendChild(el);
+    return () => el.remove();
+  }
+  if (typeof document !== "undefined" && typeof window !== "undefined") {
+    const start2 = () => {
+      initAudioSetup();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2, { once: true });
+    else start2();
+  }
+
+  // js/ui/beatbridge.js
+  init_app();
+  init_workspace();
+
+  // js/core/beatbridge.js
+  init_constants();
+  init_model();
+  init_music();
+  init_limits();
+  init_schema();
+  var BRIDGE_EXT_VERSION = 1;
+  var BRIDGE_ROLE = "verse";
+  var BRIDGE_REPEATS = 2;
+  function bridgeReadiness(c) {
+    if (!c || typeof c !== "object") return { ok: false, code: "no-beat" };
+    const main = getPattern(c, c.main);
+    if (!main) return { ok: false, code: "no-pattern" };
+    if (!Array.isArray(main.events) || !main.events.length) return { ok: false, code: "empty-beat" };
+    if (!Array.isArray(c.sections)) return { ok: false, code: "no-pattern" };
+    if (c.sections.length >= LIMITS.maxSections) return { ok: false, code: "too-many-sections" };
+    if (arrangementTicks(c) + patternTicks(main) * BRIDGE_REPEATS > LIMITS.maxArrangementTicks) {
+      return { ok: false, code: "too-long" };
+    }
+    return { ok: true, code: null };
+  }
+  function bridgePreview(c) {
+    const ready = bridgeReadiness(c);
+    if (!ready.ok) return { ok: false, code: ready.code };
+    const main = getPattern(c, c.main);
+    return {
+      ok: true,
+      code: null,
+      role: BRIDGE_ROLE,
+      roleLabel: ROLE_LABELS[BRIDGE_ROLE] || BRIDGE_ROLE,
+      repeats: BRIDGE_REPEATS,
+      patternBars: main.bars,
+      bars: main.bars * BRIDGE_REPEATS
+    };
+  }
+  function bridgeBeat(c, { random, existingNames = [] } = {}) {
+    const ready = bridgeReadiness(c);
+    if (!ready.ok) return { ok: false, code: ready.code };
+    let copy;
+    try {
+      copy = asNewCreation(c, { random, existingNames, origin: { kind: "remix", from: c.id } });
+      copy.ext = { ...copy.ext || {}, bridge: { v: BRIDGE_EXT_VERSION, from: "machine", source: c.id } };
+      validateExt(copy.ext);
+      const r = addSection(copy, { pattern: copy.main, role: BRIDGE_ROLE, repeats: BRIDGE_REPEATS, random });
+      copy = r.creation;
+    } catch {
+      return { ok: false, code: "model-error" };
+    }
+    return {
+      ok: true,
+      creation: copy,
+      sectionId: copy.sections[copy.sections.length - 1].id,
+      stages: arrangementStages(copy)
+    };
+  }
+
+  // js/ui/beatbridge.js
+  init_ids();
+  init_names();
+  var BRIDGE_ATTR = "data-beatbridge";
+  var STRINGS4 = Object.freeze({
+    button: "Beat bridge: send this beat to a song",
+    // DRAFT WORDING — awaiting Jason's review
+    dialogTitle: "Beat bridge",
+    // DRAFT WORDING — awaiting Jason's review
+    intro: "The bridge makes a NEW song copy from the beat machine\u2019s beat. Your beat stays exactly as it is.",
+    // DRAFT WORDING — awaiting Jason's review
+    becomes: "The copy wraps your beat as one section, so it has an arrangement: it can open in the full editor, export as the whole arrangement, and play on the festival live stage.",
+    // DRAFT WORDING — awaiting Jason's review
+    previewLine: "Your beat becomes: ",
+    // DRAFT WORDING — awaiting Jason's review
+    noBeat: "The beat machine\u2019s beat is not in your library yet. Make an edit on the machine first \u2014 your first change saves it there.",
+    // DRAFT WORDING — awaiting Jason's review
+    reasonNoBeat: "There is no beat to bridge yet.",
+    // DRAFT WORDING — awaiting Jason's review
+    reasonNoPattern: "That beat\u2019s main pattern could not be read, so nothing was bridged.",
+    // DRAFT WORDING — awaiting Jason's review
+    reasonEmptyBeat: "The beat is empty. Add some steps on the machine first.",
+    // DRAFT WORDING — awaiting Jason's review
+    reasonTooManySections: "That beat already has the most sections supported, so nothing was bridged.",
+    // DRAFT WORDING — awaiting Jason's review
+    reasonTooLong: "Bridging would make the arrangement longer than supported, so nothing was bridged.",
+    // DRAFT WORDING — awaiting Jason's review
+    reasonModelError: "The bridge could not be made. Nothing was changed.",
+    // DRAFT WORDING — awaiting Jason's review
+    bridgeAction: "Bridge this beat",
+    // DRAFT WORDING — awaiting Jason's review
+    studioLink: "Open the Studio\u2019s \u201CBring in a beat\u201D instead",
+    // DRAFT WORDING — awaiting Jason's review
+    bridgedAnnounce: "Bridged as a new song copy. Your original beat is unchanged.",
+    // DRAFT WORDING — awaiting Jason's review
+    cancel: "Cancel"
+    // DRAFT WORDING — awaiting Jason's review
+  });
+  function reasonText(code) {
+    switch (code) {
+      case "no-beat":
+        return STRINGS4.reasonNoBeat;
+      case "no-pattern":
+        return STRINGS4.reasonNoPattern;
+      case "empty-beat":
+        return STRINGS4.reasonEmptyBeat;
+      case "too-many-sections":
+        return STRINGS4.reasonTooManySections;
+      case "too-long":
+        return STRINGS4.reasonTooLong;
+      default:
+        return STRINGS4.reasonModelError;
+    }
+  }
+  function machineBeat(ws) {
+    const ext3 = ws && ws.ext && ws.ext.machine;
+    const id = ext3 && typeof ext3.creation === "string" ? ext3.creation : null;
+    return id && ws ? getCreation(ws, id) : null;
+  }
+  function previewText(preview) {
+    if (!preview || preview.ok !== true) return "";
+    return `${STRINGS4.previewLine}${preview.roleLabel}, played ${preview.repeats} times (${preview.bars} bars).`;
+  }
+  var activeCleanup4 = null;
+  function initBeatBridge(root) {
+    if (typeof document === "undefined") return () => {
+    };
+    if (activeCleanup4) return activeCleanup4;
+    const host = root || document.getElementById("app") || document.body;
+    if (!host) return () => {
+    };
+    let current = null;
+    const observer = new MutationObserver(() => scan());
+    observer.observe(host, { childList: true, subtree: true });
+    function scan() {
+      const view = host.querySelector("article.machine");
+      if (current && current.view === view) return;
+      teardown();
+      if (view) current = attach(view);
+    }
+    function attach(view) {
+      const nav = view.querySelector("nav.machine-links");
+      if (!nav || nav.querySelector(`[${BRIDGE_ATTR}]`)) return null;
+      const btn = button(STRINGS4.button, () => openBridgeDialog(), { class: "btn", [BRIDGE_ATTR]: "button" });
+      nav.appendChild(btn);
+      return { view, btn };
+    }
+    function teardown() {
+      if (!current) return;
+      current.btn.remove();
+      current = null;
+    }
+    scan();
+    activeCleanup4 = () => {
+      observer.disconnect();
+      teardown();
+      activeCleanup4 = null;
+    };
+    return activeCleanup4;
+  }
+  function openBridgeDialog() {
+    const beat = machineBeat(app.ws);
+    const body = [
+      h("p", null, STRINGS4.intro),
+      h("p", { class: "small muted" }, STRINGS4.becomes)
+    ];
+    let confirmAction = null;
+    if (!beat) {
+      body.push(h("p", { class: "note warn", role: "status" }, STRINGS4.noBeat));
+    } else {
+      const preview = bridgePreview(beat);
+      if (!preview.ok) {
+        body.push(h("p", { class: "note warn", role: "status" }, reasonText(preview.code)));
+      } else {
+        body.push(h("p", { class: "note ok", role: "status" }, previewText(preview)));
+        body.push(h(
+          "p",
+          { class: "small muted" },
+          pageLink("studio.html#/songs", STRINGS4.studioLink, { class: "btn small" })
+        ));
+        confirmAction = (close) => button(STRINGS4.bridgeAction, () => {
+          const r = bridgeBeat(beat, { random: defaultRandom, existingNames: allNames(app.ws) });
+          if (!r.ok) {
+            announce(reasonText(r.code));
+            close();
+            return;
+          }
+          update((ws) => putCreation(ws, r.creation));
+          announce(`${STRINGS4.bridgedAnnounce} ${renderName(r.creation.name)}.`);
+          close();
+          location.hash = `#/studio/${r.creation.id}`;
+        }, { class: "btn primary", [BRIDGE_ATTR]: "confirm" });
+      }
+    }
+    openDialog({
+      title: STRINGS4.dialogTitle,
+      body,
+      actions: (close) => [
+        confirmAction ? confirmAction(close) : null,
+        button(STRINGS4.cancel, () => close(), { class: "btn" })
+      ].filter(Boolean)
+    });
+  }
+  if (typeof document !== "undefined" && typeof window !== "undefined") {
+    const start2 = () => {
+      initBeatBridge();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2, { once: true });
+    else start2();
   }
 
   // js/main.js

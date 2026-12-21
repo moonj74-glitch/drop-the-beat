@@ -6518,6 +6518,107 @@
     return { state: "FAILED", reason: "tail", message: "A sound kept ringing past the end of the render, so the export was stopped rather than cut short." };
   }
 
+  // js/core/midi.js
+  init_constants();
+  init_timeline();
+  init_names();
+  var CHANNEL = Object.freeze({ kick: 9, snare: 9, clap: 9, hatC: 9, hatO: 9, perc: 9, bass: 0, melody: 1, harmony: 2 });
+  var DRUM_NOTES = Object.freeze({
+    "dtb.kick.v1": 36,
+    "dtb.snare.v1": 38,
+    "dtb.clap.v1": 39,
+    "dtb.hatc.v1": 42,
+    "dtb.hato.v1": 46,
+    "dtb.clave.v1": 75,
+    "dtb.cowbell.v1": 56,
+    "dtb.shaker.v1": 70
+  });
+  var GM_PROGRAM = Object.freeze({
+    "dtb.bass.v1": 38,
+    "dtb.sub.v1": 38,
+    "dtb.lead.v1": 80,
+    "dtb.square.v1": 80,
+    "dtb.pluck.v1": 45,
+    "dtb.keys.v1": 4,
+    "dtb.pad.v1": 88
+  });
+  var ascii = (s2) => Array.from(s2, (ch) => ch.charCodeAt(0) & 127);
+  var u16 = (n) => [n >>> 8 & 255, n & 255];
+  var u32 = (n) => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255];
+  function varint(n) {
+    const out = [n & 127];
+    n = Math.floor(n / 128);
+    while (n > 0) {
+      out.unshift(n & 127 | 128);
+      n = Math.floor(n / 128);
+    }
+    return out;
+  }
+  var meta = (type, data) => [255, type, ...varint(data.length), ...data];
+  function tempoBytes(tempo) {
+    const us = Math.round(6e7 / tempo);
+    return [us >>> 16 & 255, us >>> 8 & 255, us & 255];
+  }
+  function serializeTrack(events) {
+    const out = [];
+    let last = 0;
+    for (const e of events) {
+      out.push(...varint(e.tick - last), ...e.bytes);
+      last = e.tick;
+    }
+    out.push(0, 255, 47, 0);
+    return out;
+  }
+  function chunk(id, body) {
+    return [...ascii(id), ...u32(body.length), ...body];
+  }
+  function encodeMidi(creation, timeline) {
+    const spt = timeline.secPerTick;
+    const toTick = (sec) => Math.round(sec / spt);
+    const conductor = [
+      { tick: 0, bytes: meta(3, ascii(renderName(creation.name))) },
+      { tick: 0, bytes: meta(81, tempoBytes(creation.tempo)) }
+    ];
+    let meterKey = null;
+    for (const bar of timeline.bars) {
+      const key = `${bar.meter.num}/${bar.meter.den}`;
+      if (key === meterKey) continue;
+      meterKey = key;
+      conductor.push({ tick: toTick(bar.t), bytes: meta(88, [bar.meter.num, Math.round(Math.log2(bar.meter.den)), 24, 8]) });
+    }
+    conductor.sort((a, b) => a.tick - b.tick);
+    const bodies = TRACK_IDS.map((id) => {
+      const chan = CHANNEL[id];
+      const events = [];
+      const mine = timeline.events.filter((e) => e.track === id);
+      if (mine.length && !DRUM_TRACKS.includes(id) && GM_PROGRAM[mine[0].sound] !== void 0) {
+        events.push({ tick: 0, ord: -1, bytes: [192 | chan, GM_PROGRAM[mine[0].sound]] });
+      }
+      for (const ev of mine) {
+        const on = toTick(ev.t);
+        const off = on + Math.max(1, Math.round(ev.dur / spt));
+        const vel = Math.min(127, Math.max(1, Math.round(ev.vel * 127)));
+        const pitch = ev.midi !== void 0 ? ev.midi : DRUM_NOTES[ev.sound] ?? 60;
+        events.push({ tick: on, ord: 1, bytes: [144 | chan, pitch, vel] });
+        events.push({ tick: off, ord: 0, bytes: [128 | chan, pitch, 64] });
+      }
+      events.sort((a, b) => a.tick - b.tick || a.ord - b.ord);
+      return serializeTrack([{ tick: 0, bytes: meta(3, ascii(TRACK_LABELS[id])) }, ...events]);
+    });
+    const tracks = [serializeTrack(conductor), ...bodies];
+    const all = [...ascii("MThd"), ...u32(6), ...u16(1), ...u16(tracks.length), ...u16(PPQ)];
+    for (const body of tracks) all.push(...chunk("MTrk", body));
+    return Uint8Array.from(all);
+  }
+  function exportMidi(creation, { scope: scope2 = "pattern", patternId, loops = 1 } = {}) {
+    const timeline = buildTimeline(creation, { scope: scope2, patternId, loops });
+    if (!timeline.events.length) {
+      return { state: "FAILED", reason: "empty", message: "There are no notes to export." };
+    }
+    const bytes = encodeMidi(creation, timeline);
+    return { state: "READY", bytes, revision: creation.revision, eventCount: timeline.events.length, musicEnd: timeline.musicEnd };
+  }
+
   // js/ui/exporter.js
   init_names();
   init_codes();
@@ -6574,6 +6675,8 @@
       const kids = [opts];
       if (state.busy) kids.push(h("p", { class: "status", role: "status", "aria-busy": "true" }, "Rendering\u2026"));
       else kids.push(button(state.result ? "Render again" : "Render WAV", () => run(), { class: "btn primary", "data-action": "render" }));
+      kids.push(button("Download MIDI", () => downloadMidi(getCreation2()), { class: "btn", "data-action": "download-midi" }));
+      kids.push(h("p", { class: "small muted", "data-midi-status": "" }, ""));
       const r = state.result;
       if (r && !state.busy) {
         if (r.state === "READY" && !stale) {
@@ -6645,6 +6748,16 @@
       }
       downloadBlob(`${fileSafe(renderName(c.name))}.wav`, r.blob);
       statusEl().textContent = "Handed to your browser\u2019s downloads. On iPhone, look in the Files app (Downloads).";
+    }
+    function downloadMidi(c) {
+      const r = exportMidi(c, { scope: state.scope, loops: state.loops });
+      const el = box.querySelector("[data-midi-status]");
+      if (r.state !== "READY") {
+        if (el) el.textContent = r.message;
+        return;
+      }
+      downloadBlob(`${fileSafe(renderName(c.name))}.mid`, new Blob([r.bytes], { type: "audio/midi" }));
+      if (el) el.textContent = "Handed to your browser\u2019s downloads. On iPhone, look in the Files app (Downloads).";
     }
     render();
     let lastRevision = c0.revision;
@@ -6952,7 +7065,7 @@
     const undoBtn = button("Undo", () => doc.undo(), { class: "btn", key: "undo", "data-action": "undo" });
     const scopeSel = h("div", { class: "seg", role: "radiogroup", "aria-label": "What Play plays" });
     const ts = tempoSwing({ getCreation: cur, apply: doc.apply, setTempo, setSwing });
-    const meta = h("p", { class: "small muted song-meta", "data-song-meta": "" });
+    const meta2 = h("p", { class: "small muted song-meta", "data-song-meta": "" });
     const tipBox = h("div");
     const timeline = h("div", { class: "timeline", role: "group", "aria-label": "Song timeline", "data-timeline": "" });
     const playhead = h("div", { class: "playhead", "aria-hidden": "true", hidden: true });
@@ -6976,7 +7089,7 @@
     function renderMeta() {
       const c = cur();
       const d = describeCreation(c);
-      meta.textContent = [mood() ? MOODS[mood()].label : null, `${c.sections.length} section${c.sections.length === 1 ? "" : "s"}`, `${d.bars} bars`, c.sections.length ? songLength(c) : null, `${c.tempo} BPM`].filter(Boolean).join(" \xB7 ");
+      meta2.textContent = [mood() ? MOODS[mood()].label : null, `${c.sections.length} section${c.sections.length === 1 ? "" : "s"}`, `${d.bars} bars`, c.sections.length ? songLength(c) : null, `${c.tempo} BPM`].filter(Boolean).join(" \xB7 ");
     }
     function renderTip() {
       tipBox.replaceChildren(
@@ -7497,7 +7610,7 @@
         "header",
         { class: "desk-head" },
         h("h1", { tabindex: "-1" }, renderName(c0.name)),
-        meta,
+        meta2,
         h(
           "div",
           { class: "row" },
