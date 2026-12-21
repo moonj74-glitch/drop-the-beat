@@ -1,0 +1,3 @@
+# START HERE.txt is intentionally CRLF (written and committed so).
+# Wildcard avoids the space-in-filename pattern pitfall; -text = never convert.
+START* -text

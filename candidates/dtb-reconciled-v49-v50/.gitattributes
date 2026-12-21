@@ -1,0 +1,20 @@
+# Candidate-scoped line-ending policy (Vibe Code, 2026-12-20).
+# Goal: byte-stable checkouts under ANY core.autocrlf so the standalone build
+# --verify hash inventory matches on Windows (default autocrlf=true) and Linux.
+# One pattern per line (gitattributes syntax). Default: text normalized to LF.
+* text eol=lf
+*.png -text
+*.jpg -text
+*.jpeg -text
+*.gif -text
+*.webp -text
+*.ico -text
+*.woff -text
+*.woff2 -text
+*.ttf -text
+*.otf -text
+*.wav -text
+*.mp3 -text
+*.mp4 -text
+# Intentional CRLF: build writes START HERE.txt with CRLF and it is committed
+# with CRLF; kept byte-exact via dist/drop-the-beat/.gitattributes (START* -text)
