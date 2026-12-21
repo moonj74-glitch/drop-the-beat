@@ -8242,6 +8242,7 @@
     const { main } = buildStudioShell(document.getElementById("app"));
     const unlock = () => engine.unlock();
     document.addEventListener("pointerup", unlock, { capture: true });
+    if (!window.PointerEvent) document.addEventListener("touchend", unlock, { capture: true, passive: true });
     document.addEventListener("keydown", unlock, { capture: true });
     await boot();
     applySettings();

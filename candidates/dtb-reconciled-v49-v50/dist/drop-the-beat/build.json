@@ -42,12 +42,12 @@
     "core/today.js": "ffcc7b47d3d11ef4721103a9523aef24e962a353d6f36f3cedfabb2caccbbe28",
     "core/vibe.js": "f9ba322c2ac95ba304dc098e5d3c5400dfe4cfb5bb2a0874085410e2ec0ec117",
     "core/workspace.js": "8a2c61bb5b460e2b05d07d22cc174f0eafbdb60917d55acc3fc018fead8700e8",
-    "main.js": "069effc5c5579c58ab6bc3b589bc43ca1d0bb2c03f0a14d0b5f232f035f0298a",
+    "main.js": "1162c46a7f38af77f36026348b01296abefc97cbc23b5185f0c6aae162dcbb32",
     "storage/adapter.js": "397d1c43aae4fcb31d8597cb6f9079bb6cad614dfd1fd965b19ae4592f1f5adb",
     "storage/lock.js": "60277a79476e64d09fb706659c1d4330792aa8f610e87eec89daf8a9482debf2",
     "storage/store.js": "c5393ef4690fe6ce08ce2f8ed8436a79ac6872b0bc0c4869c676b795ab852178",
     "studio/ears.js": "398cfb394d1a621b00911949beb63f3ea24a57949a04fae4dbd7a5be49de7c70",
-    "studio/main.js": "6ef33ef9abd9539411576e694b705c4a74774fa51cba8df572d535f23465a770",
+    "studio/main.js": "22ac9eae53ede53d73e73e304752cdcdbb6de0f7bf7723ff27ea5f25a89083b7",
     "studio/missions.js": "f4222a48dffa6c895ff8fd9906376e69b055667ad0a622750b0c820e730604ed",
     "studio/room.js": "3b1ce2a357b8d94c100c52ea8fe2782a62db071bf61588222cdd2a8eec4994cf",
     "studio/router.js": "600c60d793409b3964870f38440feb4e4a85b98b11ba6dcb354eb86f21f65853",
@@ -104,7 +104,7 @@
   "files": {
     "LICENSES.md": "ad879fa3c14b55ee7e323ae3be129ff9cdff69ede1654689fa634b7d15f45ab4",
     "START HERE.txt": "f157ec4041058a0f5724d895015354c4830000d3f7faea21b6484b967c94a7e2",
-    "app.js": "37aa371f60d508fdce393b2e86d91a7f833020851e8891d9b9f15da6dcb8fce3",
+    "app.js": "71dff903e9b816bffea108ca30ce2d628975e18b0335c3d5a1f81e899f6c5517",
     "assets/icon.svg": "a6cafd222d8807599906dcbcb60a063daf1b4a2ed7586266d07b461d1d593a30",
     "css/app.css": "980ead3dd27029dee1ab3ecb50ed442c202a76d6ffcc0038aebae0ec2259002c",
     "css/studio.css": "2d604b1710e2b7c70ae181f41d4b6a6ec00f8d0939860bbe9d6f687e3cfe1b88",
@@ -112,7 +112,7 @@
     "js/bootwatch.js": "e485f0f292a11c8baf03ef7183c7af9ade63ac886b807c6f8b0e19645713d4aa",
     "manifest.webmanifest": "6e561ce89338bf1a37f4cd837c7ac2241777c0279c8186086f4419d5acfe89bb",
     "studio.html": "132cf020671d2b9fe80a1bfea50410ef7490c8a9e2e55e860aaf0c43b14bedc9",
-    "studio.js": "367c79ab0a7245c1f6cc59b88988a8777f86739187644cfd22732e20a2c8c3e7",
+    "studio.js": "b5069482222d845e76b1b8e4950f1be74a6db120a2ded229f70fc537d4c3a247",
     "sw.js": "184e9867839d16d45892ab236572028a06dd69a1f267e01c4a6a928010451e05"
   }
 }
