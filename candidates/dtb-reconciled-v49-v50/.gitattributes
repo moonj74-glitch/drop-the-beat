@@ -17,4 +17,5 @@
 *.mp3 -text
 *.mp4 -text
 # Intentional CRLF: build writes START HERE.txt with CRLF and it is committed
-# with CRLF; kept byte-exact via dist/drop-the-beat/.gitattributes (START* -text)
+# with CRLF; kept byte-exact via the quoted pattern below (no extra file in dist)
+"dist/drop-the-beat/START HERE.txt" -text
