@@ -236,7 +236,7 @@ test('audio: at the 250 ms cleanup every low cut has rung out, at each cutoff, f
   await ctx.close();
 });
 
-test('live: after Stop every low-cut filter is disconnected; none build up over loops', async () => {
+test('live: each track has one low cut, reused; none build up over loops, and no voice is left after Stop', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
@@ -250,32 +250,23 @@ test('live: after Stop every low-cut filter is disconnected; none build up over 
     const src = (id) => ({ id, loop: true, build: () => timeline.buildTimeline(c, { loops: 1, continueLoop: true }) });
     await engine.play(src('warm'));
     engine.stop();
-    // Track only each note's low-cut node (voices make their own filters, freed with the note's gain).
-    const made = [];
+    // One low cut per track, made once and reused for every note (review C2): none build up over loops.
+    let notes = 0;
     const orig = engine.graph.playEvent;
-    engine.graph.playEvent = (ev, when) => {
-      const rec = orig(ev, when);
-      if (rec.hp) {
-        const m = { off: false };
-        const d = rec.hp.disconnect.bind(rec.hp);
-        rec.hp.disconnect = (...a) => { m.off = true; return d(...a); };
-        made.push(m);
-      }
-      return rec;
-    };
+    engine.graph.playEvent = (ev, when) => { notes++; return orig(ev, when); };
     await engine.play(src('loops'));
     await new Promise((res) => setTimeout(res, 3500)); // several loops at 160 BPM (1.5 s each)
-    const midway = { made: made.length, open: made.filter((m) => !m.off).length };
+    const midway = { notes, tracks: engine.graph.trackCount() };
     engine.stop();
     await new Promise((res) => setTimeout(res, 700));
     engine.graph.playEvent = orig;
-    return { midway, made: made.length, open: made.filter((m) => !m.off).length, active: engine.graph.activeCount() };
+    return { midway, notes, tracks: engine.graph.trackCount(), active: engine.graph.activeCount() };
   });
   console.log('live low-cut nodes', JSON.stringify(r));
-  assert.ok(r.made >= 15, `low cuts were made for several loops (${r.made})`);
-  assert.ok(r.midway.open < r.midway.made, 'finished notes release their filters while playing');
+  assert.ok(r.notes >= 15, `notes were played over several loops (${r.notes})`);
+  assert.equal(r.midway.tracks, 3, 'one filter and pan for each of the three tracks, however many notes');
+  assert.equal(r.tracks, 3, 'and no more after Stop');
   assert.equal(r.active, 0, 'no voice left after Stop');
-  assert.equal(r.open, 0, 'every filter disconnected after Stop');
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });

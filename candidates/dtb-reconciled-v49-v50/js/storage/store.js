@@ -131,10 +131,19 @@ export class Store {
 
   // Serialize writes. Resolves to { status, generation, reason?, backup, commit? }.
   commit(ws, generation, { overwriteConflict = false } = {}) {
-    const run = () => this._commitNow(ws, generation, overwriteConflict);
+    // count queued writes, so commitSync never jumps ahead of one (review V1)
+    this.pending = (this.pending || 0) + 1;
+    const run = () => { this.pending--; return this._commitNow(ws, generation, overwriteConflict); };
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => {});
     return p;
+  }
+
+  // The same checked write as commit() (writable, not unknown, conflict check, backup rotation, readback), done at
+  // once for pagehide. Writes nothing and returns null while another write is still queued. (review V1)
+  commitSync(ws, generation) {
+    if (this.pending) return null;
+    return this._commitNow(ws, generation, false);
   }
 
   _commitNow(ws, generation, overwriteConflict) {
@@ -246,7 +255,8 @@ export class Store {
   // save their current work over it. Storage is re-read first (this tab holds the writer
   // lock); if it changed since, nothing is written and the new state is returned instead.
   recoverKeepMine(ws, generation, { seenStoredText, allowUnpreservedDamage = false } = {}) {
-    const run = () => this._recoverKeepMineNow(ws, generation, seenStoredText, allowUnpreservedDamage);
+    this.pending = (this.pending || 0) + 1;
+    const run = () => { this.pending--; return this._recoverKeepMineNow(ws, generation, seenStoredText, allowUnpreservedDamage); };
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => {});
     return p;

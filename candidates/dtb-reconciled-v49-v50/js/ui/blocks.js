@@ -11,14 +11,14 @@ import { deckBlock } from './deck.js';
 import { kicklabBlock, soundcheckBlock, performBlock, bowBlock } from './special.js';
 import { CLAIMS, VERIFICATION_LEVELS } from '../content/sources.js';
 import { MENTORS } from '../content/lessons.js';
-import { portrait } from './art.js';
+import { portrait, svg, s as pic } from './art.js';
 import { buildCreation } from '../core/build.js';
 import { getPattern, barChord, describeCreation } from '../core/model.js';
 import { runCheck } from '../core/checks.js';
 import { keepSource } from '../core/gates.js';
 import { laneCells, stepsToCells, compareCells, feedbackText, hintFor } from '../core/scoring.js';
-import { recognizeChord, midiName, CHORDS } from '../core/music.js';
-import { EIGHTH } from '../core/constants.js';
+import { recognizeChord, midiName, CHORDS, barTicks, patternTicks } from '../core/music.js';
+import { EIGHTH, PPQ, DRUM_TRACKS, PITCHED_TRACKS, TRACK_LABELS } from '../core/constants.js';
 import { renderName } from '../core/names.js';
 import { engine } from '../audio/engine.js';
 import { buildTimeline } from '../core/timeline.js';
@@ -97,6 +97,85 @@ function exampleBlock(block, ctx) {
   return wrap;
 }
 
+// Visual help for listening quizzes (review P4): "Show me" draws the example on a small grid,
+// for players who cannot hear it (deaf or hard of hearing, or sound off). Using it records the
+// step as completed with visual help, the same label the audio-failure path already uses.
+const PIC_COLORS = { kick: "#ff8a3d", snare: "#ff6fae", clap: "#ffd166", hatC: "#4fd1c5", hatO: "#67b7ff", perc: "#a7e35a", bass: "#b48cff", melody: "#7fd0ff", harmony: "#7ee08a" };
+const WAVE_PICTURES = {
+  "dtb.lead.v1": { text: "Wave shape: smooth triangle", d: "M0 8 L7.5 1 L22.5 15 L37.5 1 L52.5 15 L60 8" },
+  "dtb.square.v1": { text: "Wave shape: blocky square", d: "M0 15 L0 1 L15 1 L15 15 L30 15 L30 1 L45 1 L45 15 L60 15" },
+  "dtb.pluck.v1": { text: "Wave shape: sharp saw that starts big and quickly gets small", d: "M0 8 L0 1 L15 15 L15 3 L30 13 L30 5.5 L45 10.5 L45 7 L60 9" }
+};
+function quizPattern(c) {
+  if (!c || !Array.isArray(c.patterns) || !c.patterns.length) return null;
+  return getPattern(c, c.main) || c.patterns[0];
+}
+function melodySound(c) {
+  const p = quizPattern(c);
+  if (!p || !p.events.some((e) => e.track === "melody")) return null;
+  const t = (c.tracks || []).find((x) => x.id === "melody");
+  return t ? t.sound : null;
+}
+function quizPicture(c, caption, { showWave = false } = {}) {
+  const p = quizPattern(c);
+  if (!p) return null;
+  const total = Math.max(1, patternTicks(p));
+  const beat = PPQ * 4 / p.meter.den;
+  const bar = barTicks(p.meter);
+  const left = 76;
+  const W = 330;
+  const x = (t) => left + t / total * W;
+  const muted = new Set((c.tracks || []).filter((t) => t.mute).map((t) => t.id));
+  const events = p.events.filter((e) => !muted.has(e.track));
+  const drums = DRUM_TRACKS.filter((tr) => events.some((e) => e.track === tr));
+  const pitched = events.filter((e) => PITCHED_TRACKS.includes(e.track) && typeof e.midi === "number");
+  const rowH = 16;
+  let y = 16;
+  const parts = [];
+  for (const tr of drums) {
+    parts.push(pic("text", { x: 2, y: y + 11, fill: "#b9b0d9", "font-size": 10 }, TRACK_LABELS[tr]));
+    for (const e of events) {
+      if (e.track !== tr) continue;
+      const v = Math.max(1, Math.min(127, e.vel || 100)) / 127;
+      const hgt = 5 + 9 * v;
+      parts.push(pic("rect", { x: x(e.on) + 0.5, y: y + (rowH - hgt) / 2, width: Math.max(3, e.gate / total * W - 1.5), height: hgt, rx: 1.5, fill: PIC_COLORS[tr], "fill-opacity": (0.35 + 0.65 * v).toFixed(2) }));
+    }
+    y += rowH;
+  }
+  if (pitched.length) {
+    const lo = Math.min(...pitched.map((e) => e.midi));
+    const hi = Math.max(...pitched.map((e) => e.midi));
+    const semi = Math.max(3, Math.min(6, 72 / Math.max(1, hi - lo + 1)));
+    const areaH = (hi - lo + 1) * semi;
+    parts.push(pic("text", { x: 2, y: y + 11, fill: "#b9b0d9", "font-size": 10 }, "Notes"), pic("text", { x: 2, y: y + 23, fill: "#b9b0d9", "font-size": 9 }, "(high = top)"));
+    for (const e of pitched) {
+      parts.push(pic("rect", { x: x(e.on) + 0.5, y: y + (hi - e.midi) * semi, width: Math.max(3, e.gate / total * W - 1.5), height: Math.max(2.5, semi - 0.8), rx: 1, fill: PIC_COLORS[e.track] }));
+    }
+    y += Math.max(28, areaH) + 4;
+  }
+  const lines = [];
+  let n = 1;
+  for (let t = 0; t < total; t += beat) {
+    const isBar = t % bar === 0;
+    lines.push(pic("line", { x1: x(t), x2: x(t), y1: 12, y2: y, stroke: isBar ? "#8d84b5" : "#3b3360", "stroke-width": isBar ? 1.5 : 1 }));
+    lines.push(pic("text", { x: x(t) + 2, y: 10, fill: "#b9b0d9", "font-size": 9 }, String(isBar ? n = 1 : ++n)));
+  }
+  const H = y + 4;
+  const drawing = svg(`0 0 ${left + W + 4} ${H}`, [pic("rect", { x: 0, y: 0, width: left + W + 4, height: H, rx: 6, fill: "#1d1830" }), ...lines, ...parts], { class: "quiz-pic", width: left + W + 4, height: H });
+  const wave = showWave ? WAVE_PICTURES[melodySound(c)] : null;
+  return h(
+    "figure",
+    { class: "quiz-pic-wrap" },
+    drawing,
+    h(
+      "figcaption",
+      { class: "small" },
+      h("strong", null, caption),
+      wave ? h("span", { class: "quiz-wave" }, " ", svg("0 0 60 16", [pic("path", { d: wave.d, fill: "none", stroke: "#7fd0ff", "stroke-width": 2 })], { width: 60, height: 16 }), " ", wave.text) : null
+    )
+  );
+}
+
 function quizBlock(block, ctx) {
   const s = st(ctx, block);
   const wrap = h('fieldset', { class: 'block quiz', 'data-quiz': block.id });
@@ -104,6 +183,32 @@ function quizBlock(block, ctx) {
   function render() {
     const kids = [h('legend', null, block.prompt)];
     if (block.play) kids.push(h('div', { class: 'row' }, exampleButton({ label: 'Play', getCreation: () => block.play, loops: 2, key: `qplay-${block.id}` })));
+    const shown = [block.play ? { c: block.play, caption: "The example" } : null, ...block.options.map((o) => o.demo ? { c: o.demo, caption: o.label } : null)].filter(Boolean);
+    if (shown.length) {
+      kids.push(h(
+        "div",
+        { class: "row" },
+        button(s.shown ? "Hide the picture" : "Show me", () => {
+          s.shown = !s.shown;
+          if (s.shown) {
+            ctx.work.help = ctx.work.help || "visual";
+            announce("Showing a picture of the sound. This step will be marked as done with visual help.");
+          }
+          render();
+          ctx.changed();
+        }, { class: "btn small", key: `qshow-${block.id}`, "data-action": "quiz-show-me", "aria-expanded": s.shown ? "true" : "false" }),
+        s.shown ? null : h("span", { class: "small muted" }, "Can’t listen right now? See it instead.")
+      ));
+      if (s.shown) {
+        const waves = new Set(shown.map((x) => melodySound(x.c)).filter(Boolean)).size > 1;
+        kids.push(h(
+          "div",
+          { class: "quiz-pics", "data-quiz-pictures": "" },
+          h("p", { class: "small muted" }, "Each line is one beat, and the numbers count the beats in each bar. Bigger, brighter blocks are louder hits. In the notes area, higher blocks are higher notes."),
+          ...shown.map((x) => quizPicture(x.c, x.caption, { showWave: waves }))
+        ));
+      }
+    }
     const opts = h('div', { class: 'options' });
     for (const o of block.options) {
       const chosen = s.choice === o.id;

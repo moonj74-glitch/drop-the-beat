@@ -2,7 +2,8 @@
 // the essential controls, hosted by DJ Penny (a fictional DJ). Uses the existing model,
 // timeline, engine and save system; nothing here records performances or the microphone.
 import { h, button, announce, toast, add, fill } from '../dom.js';
-import { app, update, onChange } from '../app.js';
+import { app, update, onChange, inRecovery } from '../app.js';
+import { totalDone } from '../../core/progress.js';
 import { saveStatusText } from '../shell.js';
 import { stepGrid } from '../grid.js';
 import { createDoc } from '../widgets.js';
@@ -28,7 +29,7 @@ import { LEVELS, checkChallenge, cleanMet, levelUnlocked, UNLOCK_NEED } from '..
 import { dayKey, promptFor, todayExt, madeToday, withTodayMade } from '../../core/today.js';
 import { setSwing, setTrack } from '../../core/model.js';
 import { CLAVE } from '../../core/scoring.js';
-import { readGroove, describeChange, nextIdea, showReaction, applyIdea, ideaId } from '../../core/vibe.js';
+import { FEATURES, CROWD_POINTS, CROWD_BUSY_FROM, CROWD_BUSY_MAX, CROWD_TOP, readGroove, describeChange, nextIdea, showReaction, applyIdea, ideaId } from '../../core/vibe.js';
 
 export const STARTER = Object.freeze({ tempo: 96, lanes: { kick: [1, 9, 11], snare: [5, 13], hatC: [1, 3, 5, 7, 9, 11, 13, 15] } });
 const E8 = [1, 3, 5, 7, 9, 11, 13, 15];
@@ -71,6 +72,18 @@ function withPointer(ws, id) {
   return withMachine(ws, { creation: id });
 }
 let tipDismissed = false;
+// review C8: "Got it" on DJ Penny's quick start is remembered in this save (additive:
+// ws.ext.tips.quickStart), so the tip does not come back after a reload. Old saves have no
+// mark and still see the tip once.
+const quickStartSeen = (ws) => {
+  const t = ws && ws.ext && ws.ext.tips;
+  return !!(t && typeof t === "object" && !Array.isArray(t) && t.quickStart === true);
+};
+const withQuickStartSeen = (ws) => {
+  if (quickStartSeen(ws)) return ws;
+  const prev = ws.ext && ws.ext.tips && typeof ws.ext.tips === "object" && !Array.isArray(ws.ext.tips) ? ws.ext.tips : {};
+  return { ...ws, ext: { ...ws.ext || {}, tips: { ...prev, quickStart: true } } };
+};
 
 function freshStarter() {
   return buildCreation(STARTER, { random: defaultRandom, existingNames: allNames(app.ws), origin: { kind: 'free' } });
@@ -106,9 +119,15 @@ export function machineView(main) {
   if (!saved && (!pendingStarter || getCreation(app.ws, pendingStarter.id))) pendingStarter = freshStarter();
   const current = () => (saved ? getCreation(app.ws, saved.id) : (getCreation(app.ws, pendingStarter.id) || pendingStarter));
   let adoptedId = saved ? saved.id : null;
-  const tip = !saved && !tipDismissed ? h('div', { class: 'note tip', 'data-tip': '', role: 'note' },
+  const tip = !saved && !tipDismissed && !quickStartSeen(app.ws) ? h('div', { class: 'note tip', 'data-tip': '', role: 'note' },
     h('p', null, h('strong', null, 'DJ Penny’s quick start: '), '1) Tap a pad to hear it. 2) Tap squares in the grid to build your loop. 3) Press Play (or the Space bar) to hear it repeat. Your first change adds the beat to your library.'),
-    button('Got it', () => { tipDismissed = true; main.querySelector('h1')?.focus(); tip.remove(); }, { class: 'btn small', 'data-action': 'tip-dismiss' })) : null;
+    // a brand-new player (no lesson steps done) gets one clear first lesson
+    totalDone(app.ws) === 0 ? h('p', { class: 'small' }, h('a', { class: 'btn small', href: '#/lesson/block/start', 'data-action': 'tip-block-party' }, 'New here? Start Block Party')) : null,
+    button('Got it', () => {
+      tipDismissed = true;
+      if (app.mode === 'writer' && !app.hold && !inRecovery()) update(withQuickStartSeen, { reward: false });
+      main.querySelector('h1')?.focus(); tip.remove();
+    }, { class: 'btn small', 'data-action': 'tip-dismiss' })) : null;
   const doc = createDoc({
     get: current,
     set: (c) => {
@@ -227,7 +246,7 @@ export function machineView(main) {
   }));
 
   const tempoLabel = h('span', null, `Tempo ${current().tempo} BPM`);
-  const tempo = h('input', { type: 'range', min: '60', max: '180', step: '1', value: String(Math.max(60, Math.min(180, current().tempo))), 'data-action': 'machine-tempo', 'aria-label': 'Tempo in beats per minute',
+  const tempo = h('input', { type: 'range', min: String(Math.min(60, current().tempo)), max: String(Math.max(180, current().tempo)), step: '1', value: String(current().tempo), 'data-action': 'machine-tempo', 'aria-label': 'Tempo in beats per minute',
     'aria-valuetext': `${current().tempo} beats per minute`,
     on: { change: (e) => doc.apply((c) => setTempo(c, Number(e.target.value))) } });
   const swingLabel = h('span', null, `Swing ${current().swing}%`);
@@ -275,7 +294,9 @@ export function machineView(main) {
     clearBtn.disabled = !getCreationEvents(c);
     tempoLabel.textContent = `Tempo ${c.tempo} BPM`;
     lcdBpm.textContent = `BPM ${String(c.tempo).padStart(3, '0')}`;
-    tempo.value = String(Math.max(60, Math.min(180, c.tempo)));
+    tempo.min = String(Math.min(60, c.tempo)); // the range stretches to fit a tempo outside 60-180 (review C6)
+    tempo.max = String(Math.max(180, c.tempo));
+    tempo.value = String(c.tempo);
     tempo.setAttribute('aria-valuetext', `${c.tempo} beats per minute`);
     swingLabel.textContent = `Swing ${c.swing}%`;
     swing.value = String(c.swing);
@@ -304,6 +325,30 @@ export function machineView(main) {
     if (doc.apply((c) => applyIdea(c))) announce('Added. Undo takes it back.');
   }, { class: 'btn tiny', 'data-action': 'show-me', title: 'Adds this idea to your beat. Undo takes it back.' });
   const crowdIdea = h('p', { class: 'small muted crowd-idea' }, crowdIdeaText, ' ', showMe);
+  // "How the crowd scores" (review Top-10 #3, Z.ai): presentation only. Lists the nine ideas
+  // with their points, ticks the ones in the beat, and states the too-busy rule.
+  const CROWD_LABEL = { pulse: "Steady kick", four: "Four on the floor", backbeat: "Backbeat", drive: "Driving hats", offhats: "Off-beat hats", synco: "Syncopation", bassLock: "Bass locked to kick", swing: "Swing", perc: "Percussion" };
+  const crowdMathsList = h("ul", { class: "crowd-maths-list" });
+  const crowdMathsBusy = h("p", { class: "small muted" });
+  const crowdMaths = h(
+    "details",
+    { class: "crowd-maths", "data-crowd-maths": "" },
+    h("summary", null, "How the crowd scores"),
+    crowdMathsList,
+    crowdMathsBusy
+  );
+  function renderCrowdMaths(r) {
+    fill(crowdMathsList, ...FEATURES.map((x) => h(
+      "li",
+      { "data-on": r.features[x.id] ? "yes" : "no" },
+      r.features[x.id] ? "✓ " : "○ ",
+      `${CROWD_LABEL[x.id]}: ${CROWD_POINTS[x.id]} points`,
+      h("span", { class: "visually-hidden" }, r.features[x.id] ? " (in your beat)" : " (not yet)")
+    )));
+    const over = Math.max(0, r.total - CROWD_BUSY_FROM);
+    // review V7 (Vibe): say plainly that all nine ideas add up to 96 (points unchanged)
+    crowdMathsBusy.textContent = `All nine together add up to ${CROWD_TOP}. Too busy: above ${CROWD_BUSY_FROM} drum hits, each extra hit takes away 1 point (at most ${CROWD_BUSY_MAX}). Your beat has ${r.total} drum hits${over ? `, so it loses ${Math.min(CROWD_BUSY_MAX, over)}` : ""}.`;
+  }
   // Compare: hear the beat as it was before the last edit, then as it is now.
   let lastCreation = null;
   let prevCreation = null;
@@ -335,7 +380,9 @@ export function machineView(main) {
     },
   });
   const crowdBox = h('section', { class: 'crowd', 'aria-labelledby': 'crowd-h', 'data-crowd': '' },
-    h('h2', { id: 'crowd-h', class: 'hw-label' }, 'Crowd'), crowdMeter, crowdMood, crowdSay, crowdHas, compare, crowdIdea,
+    h('h2', { id: 'crowd-h', class: 'hw-label' }, 'Crowd'), crowdMeter,
+    h('p', { class: 'small muted crowd-style', 'data-crowd-style': '' }, 'This crowd likes party dance grooves — other styles have other goals.'),
+    crowdMood, crowdSay, crowdHas, compare, crowdIdea, crowdMaths,
     h('div', { class: 'row small-gap show-row' }, showBtn, bestOf() !== null ? h('span', { class: 'small muted', 'data-best-show': '' }, `Best show: ${bestOf()}/100`) : null),
     showResult);
   function renderCrowd() {
@@ -354,6 +401,7 @@ export function machineView(main) {
     } else crowdSay.textContent = 'DJ Penny: Change a step and watch the crowd. They react to what you actually put in the beat.';
     fill(crowdHas, ...r.list.map((id) => h('li', null, '✓ ', { pulse: 'Steady kick', four: 'Four on the floor', backbeat: 'Backbeat', drive: 'Driving hats', offhats: 'Off-beat hats', synco: 'Syncopation', bassLock: 'Bass locked to kick', swing: 'Swing', perc: 'Percussion' }[id])));
     crowdIdeaText.textContent = nextIdea(r);
+    renderCrowdMaths(r);
     showMe.hidden = !ideaId(r);
     if (stageEl) stageEl.style.setProperty('--energy', String(r.energy / 100));
     if (stageEl) stageEl.dataset.energy = r.energy >= 75 ? 'high' : r.energy >= 40 ? 'mid' : 'low';
@@ -369,6 +417,7 @@ export function machineView(main) {
     const kids = [`Save status: ${text}`];
     if (st.cls === 'warn') kids.push(h('span', null, ' ', h('a', { href: '#/data' }, 'Export or fix on Save codes')));
     saveLine.replaceChildren(...kids);
+    saveLine.dataset.state = st.cls || 'plain'; // phones show the ordinary status in the header; here only a warning (review C7)
   }
   track(onChange(() => renderSave()));
 

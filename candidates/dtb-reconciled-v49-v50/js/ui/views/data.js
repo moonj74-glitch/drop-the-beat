@@ -6,6 +6,7 @@ import { decodeCode, encodeCode } from '../../core/codes.js';
 import { addCreationsFrom, replacementPreview, allNames } from '../../core/workspace.js';
 import { renderName } from '../../core/names.js';
 import { defaultRandom } from '../../core/ids.js';
+import { markBackup } from '../safety.js';
 import { remix } from '../../core/model.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -13,6 +14,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function downloadWorkspace(label = 'workspace') {
   downloadText(`Drop the Beat ${label} ${today()}.txt`, workspaceCode());
   announce('Workspace code handed to your browser’s downloads.');
+  markBackup('export');
 }
 
 export function dataView(main) {

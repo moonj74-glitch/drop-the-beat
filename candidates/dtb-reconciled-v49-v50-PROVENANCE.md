@@ -75,3 +75,16 @@ Vibe regressions:
 - `tests/vibe-working/` is the working copy. Only Shuffle's expected `hatC` line changes, from `E82` to `E816`. Run it with `@playwright/test` against `dist/drop-the-beat/` served at http://127.0.0.1:8137.
 
 The offline cache stays `drop-the-beat-files-v3`. That name was never shipped, and `sw.js` is network first, so a new build loads without another bump.
+
+## 0.2.4-test: the December 14 repairs, now in the source (Claude, Opus 5.6, claude-opus-5-6, 2026-12-23)
+
+The public copy (`play-drop-the-beat`, branch `claude/grev-fixes-v1`, 17 commits, its 0.2.1 to 0.2.3 tests) was repaired in its built files after reviews by Z.ai and Vibe. Those repairs were never in this source. They are now, written into the source modules and rebuilt with the pinned builder:
+
+- a listening quiz can be shown as a picture ("Show me"), and is then marked as done with visual help;
+- the last change is written at once when the page closes or hides; a stalled connection opens the saved copy after 3 seconds;
+- a backup is offered after three lessons or five beats, with plain warnings when the browser cannot save or cannot keep the spare copy;
+- a start-up failure gets a plain screen with the saved work to download (`js/ui/safety.js`); `js/bootwatch.js` then stays quiet;
+- one filter and pan per track instead of new ones for every note; browsers without stereo panning or the dialog element still work;
+- the tempo slider keeps a tempo outside 60 to 180; the crowd panel explains its points; locked rounds say "Locked"; the tab title follows the page.
+
+Kept from this source where both had changed the same thing: a server error page never replaces the saved copy. `tests/browser/december14.test.mjs`: 8 checks, all 8 fail on `e3b29f4`. `lowcut.test.mjs`: its count of filters now expects one per track.

@@ -1,6 +1,6 @@
 // Offline support for Drop the Beat. Network first: whenever the server answers, its
-// files are used (and a copy kept); when the network fails, or the server answers with an
-// error of its own (500 and up), cached copies are served.
+// files are used (and a copy kept); when the network fails or stalls for 3 seconds, or the server
+// answers with an error of its own (500 and up), cached copies are served.
 // Only the game's own same-origin files are handled. Nothing is sent anywhere.
 const CACHE = 'drop-the-beat-files-v4';
 
@@ -28,26 +28,46 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+// Still network first, but if the network has not answered within NET_WAIT_MS and a cached copy exists, the cached
+// copy is served, so a stalled connection does not leave a blank screen. The network answer is still stored when it
+// arrives, so the next visit gets the fresh file. With nothing cached, the page keeps waiting for the network. (review V9)
+const NET_WAIT_MS = 3000;
+const LATE = Symbol('late');
+
+async function savedCopy(cache, req) {
+  const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+  if (hit || req.mode !== 'navigate') return hit || null;
+  const page = new URL(req.url).pathname.endsWith('studio.html') ? 'studio.html' : 'index.html';
+  return (await cache.match(page)) || null;
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const opened = caches.open(CACHE);
+  const net = fetch(req);
+  // keep a copy of every good answer (in the background, so the page is not held up)
+  e.waitUntil(net.then((res) => {
+    if (!res.ok) return undefined;
+    const copy = res.clone();
+    return opened.then((cache) => cache.put(req, copy));
+  }).catch(() => {}));
   e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const saved = async () => {
-      const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-      if (hit || req.mode !== 'navigate') return hit;
-      const page = new URL(req.url).pathname.endsWith('studio.html') ? 'studio.html' : 'index.html';
-      return cache.match(page);
-    };
+    const cache = await opened;
+    let timer;
+    const late = new Promise((r) => { timer = setTimeout(r, NET_WAIT_MS, LATE); });
     try {
-      const res = await fetch(req);
-      if (res.ok) cache.put(req, res.clone());
-      if (res.status >= 500) return (await saved()) || res;
-      return res;
+      const first = await Promise.race([net, late]);
+      if (first !== LATE && first.status < 500) return first;
+      const copy = await savedCopy(cache, req); // the server is slow, or answered with an error of its own
+      if (copy) return copy;
+      return first === LATE ? await net : first;
     } catch (err) {
-      const copy = await saved();
+      const copy = await savedCopy(cache, req);
       if (copy) return copy;
       throw err;
+    } finally {
+      clearTimeout(timer);
     }
   })());
 });

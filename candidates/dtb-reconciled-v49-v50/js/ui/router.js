@@ -104,9 +104,22 @@ export function resolve(main) {
   }
 }
 
+// review V5 (Vibe): the tab title follows the page, using the page's own heading (no new
+// wording): "Beat machine — Drop the Beat". The page's own title is kept as the base.
+let baseTitle = null;
+function setPageTitle(h1) {
+  try {
+    if (baseTitle === null) baseTitle = document.title || "Drop the Beat";
+    const text = h1 ? String(h1.textContent || "").replace(/\s+/g, " ").trim() : "";
+    document.title = !text || text === baseTitle || baseTitle.startsWith(`${text} — `) ? baseTitle : `${text} — ${baseTitle}`;
+  } catch { // nothing to do
+  }
+}
+
 function finish(main, fn) {
   fn();
   const h1 = main.querySelector('h1');
+  setPageTitle(h1);
   window.scrollTo(0, 0);
   if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
 }

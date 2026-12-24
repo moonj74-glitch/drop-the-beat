@@ -26,6 +26,11 @@ export const FEATURES = Object.freeze([
   { id: 'perc', name: 'percussion colour', why: 'a clave, cowbell or shaker adds a pattern people latch onto' },
 ]);
 const NAME = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
+// Points per idea, shown in the "How the crowd scores" panel. The scoring itself is unchanged.
+export const CROWD_POINTS = Object.freeze({ pulse: 18, four: 10, backbeat: 18, drive: 10, offhats: 8, synco: 10, bassLock: 10, swing: 6, perc: 6 });
+export const CROWD_BUSY_FROM = 60;
+export const CROWD_BUSY_MAX = 25;
+export const CROWD_TOP = Object.values(CROWD_POINTS).reduce((a, b) => a + b, 0);
 
 export function readGroove(c) {
   const kick = set(c, 'kick');
@@ -53,11 +58,11 @@ export function readGroove(c) {
     swing: c.swing >= 58 && hats.size >= 4 && swungHit,
     perc: perc.size >= 3,
   };
-  const weights = { pulse: 18, four: 10, backbeat: 18, drive: 10, offhats: 8, synco: 10, bassLock: 10, swing: 6, perc: 6 };
+  const weights = CROWD_POINTS;
   let energy = 0;
   for (const [k, on] of Object.entries(f)) if (on) energy += weights[k];
   // A wall of every step on every lane is noise, not more energy.
-  if (total > 60) energy -= Math.min(25, total - 60);
+  if (total > CROWD_BUSY_FROM) energy -= Math.min(CROWD_BUSY_MAX, total - CROWD_BUSY_FROM);
   if (total === 0) energy = 0;
   energy = Math.max(0, Math.min(100, energy));
   const mood = energy >= 75 ? 'The whole courtyard is dancing' : energy >= 50 ? 'Heads are nodding, feet are moving'
@@ -83,7 +88,7 @@ export function describeChange(before, after) {
 export function nextIdea(reading) {
   const order = ['pulse', 'backbeat', 'drive', 'synco', 'bassLock', 'four', 'offhats', 'swing', 'perc'];
   const miss = order.find((id) => !reading.features[id]);
-  if (!miss) return 'Everything the crowd loves is in there. Now make it yours: take one thing away and see if they still move.';
+  if (!miss) return 'Every idea on this courtyard’s dance checklist is in there. Now make it yours: take one thing away and see if they still move.';
   const tips = {
     pulse: 'Try a kick on step 1 and step 9.',
     backbeat: 'Try a snare or clap on steps 5 and 13 (beats 2 and 4).',

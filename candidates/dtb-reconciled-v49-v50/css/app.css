@@ -163,6 +163,10 @@ button.chip[class*="lane-"]:not([aria-checked="true"]) { border-color: var(--lan
 fieldset.quiz { margin: 0; }
 .options { display: flex; flex-direction: column; gap: .4rem; }
 .option-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.quiz-pics { margin: .4rem 0 .6rem; }
+.quiz-pic-wrap { margin: .5rem 0; }
+.quiz-pic { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+.quiz-wave { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; }
 .option { justify-content: flex-start; text-align: left; }
 .option.correct { border-color: var(--ok); }
 .option.wrong { border-color: var(--danger); }
@@ -269,6 +273,14 @@ fieldset.quiz { margin: 0; }
 .key { background: #f4f1ff; color: #1a1022; min-width: 46px; min-height: 120px; align-items: flex-end; border-radius: 0 0 10px 10px; padding-bottom: .6rem; font-weight: 800; }
 .key.selected { background: var(--harmony); }
 .key:focus-visible { outline-color: var(--accent); }
+/* black keys (review P3): drawn over the gap after C, D, F, G and A so the "C sits left of the
+   two black keys" landmark is visible. Pictures only: they are not buttons and take no clicks of their own. */
+.keyboard > .key[data-note] { position: relative; }
+.keyboard > .key[data-note="C"]::after, .keyboard > .key[data-note="D"]::after, .keyboard > .key[data-note="F"]::after,
+.keyboard > .key[data-note="G"]::after, .keyboard > .key[data-note="A"]::after {
+  content: ""; position: absolute; top: -1px; right: -15.5px; width: 26px; height: 60%; z-index: 1;
+  background: #1a1022; border: 1px solid #3b3360; border-top: 0; border-radius: 0 0 6px 6px; pointer-events: none;
+}
 
 /* ---- decks ---- */
 .decks { display: flex; gap: 1rem; flex-wrap: wrap; margin: .6rem 0; }
@@ -302,6 +314,10 @@ dialog.dialog { background: var(--panel); color: var(--text); border: 1px solid 
 dialog.dialog.wide { max-width: min(760px, calc(100vw - 2rem)); }
 dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .dialog-body { padding: 1rem 1.2rem; max-height: calc(100vh - 4rem); overflow: auto; }
+/* review V10 (Vibe): phone browsers whose toolbars change the visible height use dvh; others keep vh */
+@supports (height: 100dvh) { .dialog-body { max-height: calc(100dvh - 4rem); } }
+/* review V6 (Vibe): plain panel for browsers without <dialog> (see fallbackDialog in the bundles) */
+dialog.dialog.dialog-fallback { display: block; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; max-height: calc(100vh - 2rem); overflow: auto; z-index: 1000; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .6); }
 .dialog-body h2 { margin-top: 0; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 .export-opts label.radio { display: inline-flex; margin-right: 1rem; }
@@ -395,6 +411,10 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
 .care-note { max-width: 1068px; margin: .7rem auto 0; display: flex; gap: .75rem; align-items: center; }
 @media (max-width: 1100px) { .care-note { margin: .7rem 1rem 0; } }
 .care-note p { margin: 0; flex: 1; }
+.backup-note { max-width: 1068px; margin: .7rem auto 0; }
+@media (max-width: 1100px) { .backup-note { margin: .7rem 1rem 0; } }
+.boot-error { max-width: 40rem; }
+.note.warn.backup-note { border-left-color: var(--warn); }
 /* goal and result lists (dub stop, Studio missions): the ✓/○ is the marker */
 .mix-results { list-style: none; padding: 0; margin: .5rem 0; }
 .mix-results li { margin: .2rem 0; }
@@ -551,6 +571,7 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
 .crowd-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #4fd1c5, #ffd166 55%, #ff6fae); transition: width .4s ease; }
 .crowd-mood { margin: .35rem 0 .1rem; font-weight: 700; }
 .crowd-say { margin: .2rem 0; }
+.crowd-style { margin: .2rem 0 0; }
 .crowd-has { list-style: none; padding: 0; margin: .3rem 0; display: flex; flex-wrap: wrap; gap: .3rem; }
 .crowd-has li { font-size: .82rem; padding: .1rem .55rem; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); }
 /* the stage crowd moves more as energy rises */
@@ -580,6 +601,8 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
   .machine { display: flex; flex-direction: column; }
   .machine > .machine-head { order: 0; } .machine > .tip { order: 1; } .machine > .hw-unit { order: 2; }
   .machine > .crowd { order: 3; } .machine > .stage { order: 4; } .machine > .challenge { order: 5; } .machine > .machine-links { order: 6; }
+  /* review C7 (Z.ai): the header already shows "Saved on this device"; keep only warnings here */
+  [data-machine-save]:not([data-state="warn"]) { display: none; }
 }
 @media (max-width: 430px) {
   .brand > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -587,7 +610,7 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
   .machine-head h1 { font-size: 1.5rem; }
 }
 
-/* ---- College Town map on the Learn screen ---- */
+/* ---- neighbourhood map on the Learn screen ---- */
 .town-map-wrap { margin: 1rem 0 .4rem; }
 .town-map { display: block; width: 100%; height: auto; aspect-ratio: 820 / 280; border-radius: 16px; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
 .tm-spot.locked { opacity: .55; }
@@ -638,3 +661,10 @@ a:hover > .tm-spot.open { filter: brightness(1.15); }
 /* The golden record (Sound Cards page) */
 .gold-disc { flex: none; width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle, #3a2a00 0 9%, #f6d36b 10% 14%, #b8860b 15% 30%, #e9c45a 31% 33%, #a8790a 34% 60%, #f3d77a 61% 63%, #9c7008 64%); box-shadow: 0 0 0 2px #7a5600, 0 4px 12px rgba(0, 0, 0, .35); animation: gold-spin 6s linear infinite; }
 @keyframes gold-spin { to { transform: rotate(360deg); } }
+/* review C10 (Z.ai): locked Groove Match rounds read as locked, not as buttons */
+.match-rounds .btn.locked { opacity: .65; cursor: default; }
+/* review Top-10 #3 (Z.ai): "How the crowd scores" panel */
+.crowd-maths { margin: .4rem 0; font-size: .9rem; }
+.crowd-maths summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; }
+.crowd-maths-list { list-style: none; padding: 0; margin: .2rem 0; }
+.crowd-maths-list li[data-on="no"] { color: var(--muted); }

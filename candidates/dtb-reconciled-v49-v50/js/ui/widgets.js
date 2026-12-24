@@ -294,7 +294,9 @@ export function tempoSwing({ getCreation, apply, setTempo, setSwing }) {
     const key = active && root.contains(active) ? active.dataset.key : null;
     root.replaceChildren(
       h('label', { class: 'slider' }, h('span', null, `Tempo ${c.tempo} BPM`),
-        h('input', { type: 'range', min: '60', max: '180', step: '1', value: String(Math.max(60, Math.min(180, c.tempo))), key: 'tempo',
+        // the usual 60-180 range stretches to fit a saved or imported tempo outside it (the save format allows
+        // 40-240), so the slider never snaps it (review C6)
+        h('input', { type: 'range', min: String(Math.min(60, c.tempo)), max: String(Math.max(180, c.tempo)), step: '1', value: String(c.tempo), key: 'tempo',
           'aria-valuetext': `${c.tempo} beats per minute`, on: { change: (e) => apply((x) => setTempo(x, Number(e.target.value))) } })),
       h('label', { class: 'slider' }, h('span', null, `Swing ${c.swing}%`),
         h('input', { type: 'range', min: '50', max: '75', step: '1', value: String(c.swing), key: 'swing',

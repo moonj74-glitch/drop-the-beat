@@ -13,7 +13,7 @@
   var APP_VERSION, SCHEMA_VERSION, FORMAT_WORKSPACE, FORMAT_CODE, STORAGE_KEYS, LEGACY_KEY_PREFIX, PPQ, SIXTEENTH, EIGHTH, CEILING, TRACK_IDS, DRUM_TRACKS, PITCHED_TRACKS, MONO_TRACKS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, SAVE;
   var init_constants = __esm({
     "js/core/constants.js"() {
-      APP_VERSION = "0.2.0-test";
+      APP_VERSION = "0.2.4-test";
       SCHEMA_VERSION = 1;
       FORMAT_WORKSPACE = "drop-the-beat.workspace";
       FORMAT_CODE = "drop-the-beat.code";
@@ -617,6 +617,9 @@
   });
 
   // js/content/curriculum.js
+  function lessonOf(id) {
+    return LESSONS.find((l) => l.id === id) || null;
+  }
   var LESSONS, LESSON_IDS, STEP_REFS, TOTAL_STEPS, STOP_IDS, STOPS, STOP_PHASES;
   var init_curriculum = __esm({
     "js/content/curriculum.js"() {
@@ -1968,7 +1971,7 @@
       patterns = [patternFromSpec(spec, keyToId.main)];
     }
     const sections = (spec.sections || []).map(([key, repeats, role], k) => ({ id: sid(k), pattern: keyToId[key], repeats, role }));
-    const name = seed ? { list: 1, a: parseInt(seededId("", 2, seed + "/a"), 36) % 64, n: parseInt(seededId("", 2, seed + "/n"), 36) % 64, num: 1 } : generateName(existingNames, random);
+    const name = seed ? { list: 1, a: parseInt(seededId("", 2, seed + "/a"), 36) % ADJECTIVES.length, n: parseInt(seededId("", 2, seed + "/n"), 36) % NOUNS.length, num: 1 } : generateName(existingNames, random);
     return {
       id: seed ? seededId("c_", 16, seed) : newCreationId(random),
       revision: 1,
@@ -2351,11 +2354,21 @@
         }
         // Serialize writes. Resolves to { status, generation, reason?, backup, commit? }.
         commit(ws, generation, { overwriteConflict = false } = {}) {
-          const run = () => this._commitNow(ws, generation, overwriteConflict);
+          this.pending = (this.pending || 0) + 1;
+          const run = () => {
+            this.pending--;
+            return this._commitNow(ws, generation, overwriteConflict);
+          };
           const p = this.queue.then(run, run);
           this.queue = p.catch(() => {
           });
           return p;
+        }
+        // The same checked write as commit() (writable, not unknown, conflict check, backup rotation, readback), done at
+        // once for pagehide. Writes nothing and returns null while another write is still queued. (review V1)
+        commitSync(ws, generation) {
+          if (this.pending) return null;
+          return this._commitNow(ws, generation, false);
         }
         _commitNow(ws, generation, overwriteConflict) {
           if (!this.writable) return { status: SAVE.NOT_WRITTEN, generation, reason: "not-writable", backup: "SKIPPED" };
@@ -2461,7 +2474,11 @@
         // save their current work over it. Storage is re-read first (this tab holds the writer
         // lock); if it changed since, nothing is written and the new state is returned instead.
         recoverKeepMine(ws, generation, { seenStoredText, allowUnpreservedDamage = false } = {}) {
-          const run = () => this._recoverKeepMineNow(ws, generation, seenStoredText, allowUnpreservedDamage);
+          this.pending = (this.pending || 0) + 1;
+          const run = () => {
+            this.pending--;
+            return this._recoverKeepMineNow(ws, generation, seenStoredText, allowUnpreservedDamage);
+          };
           const p = this.queue.then(run, run);
           this.queue = p.catch(() => {
           });
@@ -2908,45 +2925,52 @@
       master.connect(ctx.destination);
     }
     const active2 = /* @__PURE__ */ new Set();
-    const offline = typeof OfflineAudioContext !== "undefined" && ctx instanceof OfflineAudioContext;
+    const chains = /* @__PURE__ */ new Map();
+    function setParam(ch, name, param, value, when) {
+      if (ch[name] === value) return;
+      ch[name] = value;
+      try {
+        param.setValueAtTime(value, Math.max(0, when));
+      } catch {
+        param.value = value;
+      }
+    }
+    function trackChain(ev, when) {
+      const key = ev.track || `sound:${ev.sound}`;
+      let ch = chains.get(key);
+      if (!ch) {
+        let pan;
+        if (typeof ctx.createStereoPanner === "function") {
+          pan = ctx.createStereoPanner();
+          pan.pan.value = ev.pan;
+        } else pan = ctx.createGain();
+        pan.connect(master);
+        ch = { pan, hp: null, panV: ev.pan, hpV: null };
+        chains.set(key, ch);
+      } else if (ch.pan.pan) setParam(ch, "panV", ch.pan.pan, ev.pan, when);
+      if (!HPF_CHOICES.includes(ev.hpf)) return ch.pan;
+      if (!ch.hp) {
+        ch.hp = ctx.createBiquadFilter();
+        ch.hp.type = "highpass";
+        ch.hp.frequency.value = ev.hpf;
+        ch.hp.Q.value = HPF_Q;
+        ch.hp.connect(ch.pan);
+        ch.hpV = ev.hpf;
+      } else setParam(ch, "hpV", ch.hp.frequency, ev.hpf, when);
+      return ch.hp;
+    }
     function release(rec) {
       try {
         rec.g.disconnect();
       } catch {
       }
-      if (!rec.hp) {
-        try {
-          rec.pan.disconnect();
-        } catch {
-        }
-        return;
-      }
-      if (offline) return;
-      setTimeout(() => {
-        try {
-          rec.hp.disconnect();
-          rec.pan.disconnect();
-        } catch {
-        }
-      }, FILTER_TAIL_MS);
     }
     function playEvent(ev, when) {
       const g = ctx.createGain();
       g.gain.value = ev.gain;
-      const pan = ctx.createStereoPanner();
-      pan.pan.value = ev.pan;
-      let hp = null;
-      if (HPF_CHOICES.includes(ev.hpf)) {
-        hp = ctx.createBiquadFilter();
-        hp.type = "highpass";
-        hp.frequency.value = ev.hpf;
-        hp.Q.value = HPF_Q;
-        g.connect(hp);
-        hp.connect(pan);
-      } else g.connect(pan);
-      pan.connect(master);
+      g.connect(trackChain(ev, when));
       const voice = startVoice(ctx, g, ev, when);
-      const rec = { voice, g, hp, pan, when };
+      const rec = { voice, g, when };
       active2.add(rec);
       const last = voice.sources[voice.sources.length - 1];
       last.onended = () => {
@@ -2975,18 +2999,25 @@
       setTimeout(() => {
         for (const rec of active2) release(rec);
         active2.clear();
+        for (const ch of chains.values()) {
+          try {
+            if (ch.hp) ch.hp.disconnect();
+            ch.pan.disconnect();
+          } catch {
+          }
+        }
+        chains.clear();
       }, 50);
     }
-    return { ctx, master, shaper, playEvent, stopAll, setListeningGain, dispose, activeCount: () => active2.size };
+    return { ctx, master, shaper, playEvent, stopAll, setListeningGain, dispose, activeCount: () => active2.size, trackCount: () => chains.size };
   }
-  var MASTER_GAIN, FILTER_TAIL_MS;
+  var MASTER_GAIN;
   var init_graph = __esm({
     "js/audio/graph.js"() {
       init_constants();
       init_voices();
       init_hpf();
       MASTER_GAIN = 0.6;
-      FILTER_TAIL_MS = 250;
     }
   });
 
@@ -3380,6 +3411,18 @@
     }
     return r;
   }
+  function saveOnPageHide() {
+    if (!isDirty() || !canWrite() || saving || inRecovery()) return null;
+    if (typeof app.store.commitSync !== "function") return null;
+    const result = app.store.commitSync(app.ws, app.generation);
+    if (!result) {
+      saveNow();
+      return null;
+    }
+    clearTimeout(saveTimer);
+    handleResult(result);
+    return result;
+  }
   function useStoredVersion() {
     const seen = app.save.storedText !== void 0 ? app.save.storedText : app.store.storedText();
     const r = app.store.recoverUseStored({ seenStoredText: seen });
@@ -3579,7 +3622,10 @@
       inRecovery = () => app.save.status === "unknown" || app.save.status === "conflict";
       if (typeof window !== "undefined") {
         window.addEventListener("pagehide", () => {
-          if (isDirty() && canWrite() && !saving) saveNow();
+          saveOnPageHide();
+        });
+        if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden" && isDirty() && canWrite() && !saving && !inRecovery()) saveNow();
         });
       }
     }
@@ -4143,10 +4189,35 @@
   }
 
   // js/ui/dialogs.js
+  function fallbackDialog(dlg) {
+    dlg.open = false;
+    dlg.returnValue = "";
+    dlg.setAttribute("role", "dialog");
+    dlg.setAttribute("aria-modal", "true");
+    dlg.showModal = () => {
+      dlg.open = true;
+      dlg.setAttribute("open", "");
+      dlg.classList.add("dialog-fallback");
+    };
+    dlg.close = (value) => {
+      if (!dlg.open) return;
+      dlg.open = false;
+      dlg.removeAttribute("open");
+      if (value !== void 0) dlg.returnValue = String(value);
+      dlg.dispatchEvent(new Event("close"));
+    };
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        dlg.close("");
+      }
+    });
+  }
   function openDialog({ title, body, actions, labelledBy, onClose, className }) {
     const opener = document.activeElement;
     const titleId = labelledBy || `dlg-${Math.random().toString(36).slice(2)}`;
     const dlg = h("dialog", { class: ["dialog", className], "aria-labelledby": titleId });
+    if (typeof dlg.showModal !== "function") fallbackDialog(dlg);
     const close = (value) => {
       if (dlg.open) dlg.close(value === void 0 ? "" : String(value));
     };
@@ -4589,11 +4660,179 @@
   init_workspace();
   init_names();
   init_ids();
+
+  // js/ui/safety.js
+  init_app();
+  init_curriculum();
+
+  // js/core/progress.js
+  init_curriculum();
+  init_workspace();
+  function lessonProgress(ws, lessonId) {
+    const l = lessonOf(lessonId);
+    const done = l.steps.filter((s2) => isStepDone(ws, `${lessonId}/${s2}`)).length;
+    return { done, total: l.steps.length, complete: done === l.steps.length };
+  }
+
+  // js/ui/safety.js
+  init_codes();
+  init_constants();
+  init_store();
+  var BACKUP_DAY_MS = 24 * 60 * 60 * 1e3;
+  var BACKUP_AFTER = Object.freeze({ lessons: 3, creations: 5, days: 14 });
+  var backupNum = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
+  function backupExt(ws) {
+    const b = ws && ws.ext && ws.ext.backup;
+    return b && typeof b === "object" && !Array.isArray(b) ? b : null;
+  }
+  function backupCounts(ws) {
+    const steps2 = ws && ws.progress && Array.isArray(ws.progress.steps) ? ws.progress.steps : [];
+    let lessons = 0;
+    for (const l of LESSONS) {
+      try {
+        if (lessonProgress(ws, l.id).complete) lessons++;
+      } catch {
+      }
+    }
+    return { lessons, steps: steps2.filter((r) => r && r.done).length, creations: ws && Array.isArray(ws.creations) ? ws.creations.length : 0 };
+  }
+  function withBackupMark(ws, now, kind) {
+    const c = backupCounts(ws);
+    const prev = backupExt(ws);
+    const next = { at: now, lessons: c.lessons, steps: c.steps, creations: c.creations };
+    if (kind === "export") next.exported = now;
+    else if (prev && backupNum(prev.exported)) next.exported = backupNum(prev.exported);
+    return { ...ws, ext: { ...ws.ext || {}, backup: next } };
+  }
+  function markBackup(kind) {
+    if (app.mode !== "writer" || app.hold || inRecovery() || !app.ws) return;
+    update((ws) => withBackupMark(ws, Date.now(), kind), { reward: false });
+  }
+  function installSpareCopyWarning() {
+    let warned = false;
+    onChange((kind) => {
+      if (warned || kind !== "save" || app.mode !== "writer" || app.save.backup !== "FAILED") return;
+      if (app.save.status !== "saved" && app.save.status !== "dirty" && app.save.status !== "saving") return;
+      warned = true;
+      const el = h(
+        "aside",
+        { class: ["note", "warn", "tip", "backup-note"], role: "status", "data-spare-copy-warning": "" },
+        h("p", null, "This browser couldn\u2019t keep a spare copy of your save (this can happen when your saved work gets very large). Your main save is still working. Download your workspace file so you have a backup."),
+        h(
+          "div",
+          { class: "row" },
+          button("Download my workspace file", () => downloadWorkspace("backup"), { class: "btn small primary", "data-action": "spare-copy-download" }),
+          button("Got it", () => {
+            if (el.contains(document.activeElement)) document.querySelector("main h1")?.focus();
+            el.remove();
+          }, { class: "btn small", "data-action": "spare-copy-dismiss" })
+        )
+      );
+      const main = document.querySelector("main");
+      if (main) main.before(el);
+      else document.body.append(el);
+    });
+  }
+  function installNoSaveWarning() {
+    let warned = false;
+    onChange((kind) => {
+      if (warned || kind !== "ws" || app.mode !== "memory") return;
+      if (app.modeReason !== "no-locks" && app.modeReason !== "storage-blocked") return;
+      warned = true;
+      const el = h(
+        "aside",
+        { class: ["note", "warn", "tip", "backup-note"], role: "alert", "data-no-save-warning": app.modeReason },
+        h("p", null, "This browser can\u2019t save Drop the Beat. Download your work before you close this page."),
+        h(
+          "div",
+          { class: "row" },
+          button("Download my workspace file", () => downloadWorkspace("work"), { class: "btn small primary", "data-action": "no-save-download" }),
+          button("Got it", () => {
+            if (el.contains(document.activeElement)) document.querySelector("main h1")?.focus();
+            el.remove();
+          }, { class: "btn small", "data-action": "no-save-dismiss" })
+        )
+      );
+      const main = document.querySelector("main");
+      if (main) main.before(el);
+      else document.body.append(el);
+    });
+  }
+  function showStartFailure(err, gameName) {
+    try {
+      console.error(err);
+    } catch {
+    }
+    const root = document.getElementById("app") || document.body;
+    let saved = null;
+    try {
+      const keys = STORAGE_KEYS || { primary: "drop-the-beat.save.v1", backup: "drop-the-beat.backup.v1" };
+      saved = localStorage.getItem(keys.primary);
+      if (saved === null) saved = localStorage.getItem(keys.backup);
+    } catch {
+      saved = null;
+    }
+    let text = saved;
+    if (saved !== null) {
+      try {
+        const p = parseStored(saved);
+        if (p.status === "ok") text = encodeCode("W", p.ws);
+      } catch {
+        text = saved;
+      }
+    }
+    const el = (tag, cls, content) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (content) n.textContent = content;
+      return n;
+    };
+    const box = el("div", "boot boot-error");
+    box.setAttribute("role", "alert");
+    box.append(
+      el("h1", null, `${gameName} could not start`),
+      el("p", null, "Something went wrong while the game was starting. Your saved work in this browser has not been changed. Try reloading the page.")
+    );
+    const row = el("p", "row");
+    if (text !== null) {
+      const dl = el("button", "btn primary", "Download saved data");
+      dl.type = "button";
+      dl.addEventListener("click", () => {
+        try {
+          const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+          const a = el("a", "visually-hidden", "download");
+          a.href = url;
+          a.download = `Drop the Beat saved data ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.txt`;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            URL.revokeObjectURL(url);
+            a.remove();
+          }, 1e3);
+        } catch {
+        }
+      });
+      row.append(dl, " ");
+    }
+    const again2 = el("button", "btn", "Reload");
+    again2.type = "button";
+    again2.addEventListener("click", () => location.reload());
+    row.append(again2);
+    box.append(row, el("p", "small muted", text !== null ? "Keep the downloaded file: it is a copy of what this browser has saved, and it can be pasted into Save codes later." : "No saved data was found in this browser."));
+    root.replaceChildren(box);
+  }
+  function onMediaChange(mq, fn) {
+    if (mq.addEventListener) mq.addEventListener("change", fn);
+    else if (mq.addListener) mq.addListener(fn);
+  }
+
+  // js/ui/views/data.js
   init_model();
   var today = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   function downloadWorkspace(label = "workspace") {
     downloadText(`Drop the Beat ${label} ${today()}.txt`, workspaceCode());
     announce("Workspace code handed to your browser\u2019s downloads.");
+    markBackup("export");
   }
   function dataView(main) {
     const out = h("textarea", { class: "code", rows: "4", readonly: true, "aria-label": "Workspace code", "data-export-code": "" });
@@ -5970,12 +6209,14 @@
           "label",
           { class: "slider" },
           h("span", null, `Tempo ${c.tempo} BPM`),
+          // the usual 60-180 range stretches to fit a saved or imported tempo outside it (the save format allows
+          // 40-240), so the slider never snaps it (review C6)
           h("input", {
             type: "range",
-            min: "60",
-            max: "180",
+            min: String(Math.min(60, c.tempo)),
+            max: String(Math.max(180, c.tempo)),
             step: "1",
-            value: String(Math.max(60, Math.min(180, c.tempo))),
+            value: String(c.tempo),
             key: "tempo",
             "aria-valuetext": `${c.tempo} beats per minute`,
             on: { change: (e) => apply((x) => setTempo2(x, Number(e.target.value))) }
@@ -6856,6 +7097,10 @@
     { id: "perc", name: "percussion colour", why: "a clave, cowbell or shaker adds a pattern people latch onto" }
   ]);
   var NAME = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
+  var CROWD_POINTS = Object.freeze({ pulse: 18, four: 10, backbeat: 18, drive: 10, offhats: 8, synco: 10, bassLock: 10, swing: 6, perc: 6 });
+  var CROWD_BUSY_FROM = 60;
+  var CROWD_BUSY_MAX = 25;
+  var CROWD_TOP = Object.values(CROWD_POINTS).reduce((a, b) => a + b, 0);
   function readGroove(c) {
     const kick = set(c, "kick");
     const snare = set(c, "snare");
@@ -6881,10 +7126,10 @@
       swing: c.swing >= 58 && hats.size >= 4 && swungHit,
       perc: perc.size >= 3
     };
-    const weights = { pulse: 18, four: 10, backbeat: 18, drive: 10, offhats: 8, synco: 10, bassLock: 10, swing: 6, perc: 6 };
+    const weights = CROWD_POINTS;
     let energy = 0;
     for (const [k, on] of Object.entries(f)) if (on) energy += weights[k];
-    if (total > 60) energy -= Math.min(25, total - 60);
+    if (total > CROWD_BUSY_FROM) energy -= Math.min(CROWD_BUSY_MAX, total - CROWD_BUSY_FROM);
     if (total === 0) energy = 0;
     energy = Math.max(0, Math.min(100, energy));
     const mood = energy >= 75 ? "The whole courtyard is dancing" : energy >= 50 ? "Heads are nodding, feet are moving" : energy >= 25 ? "A few people are tapping along" : total ? "The crowd is listening, waiting for a groove" : "Silence. The crowd is waiting";
@@ -6906,7 +7151,7 @@
   function nextIdea(reading) {
     const order = ["pulse", "backbeat", "drive", "synco", "bassLock", "four", "offhats", "swing", "perc"];
     const miss = order.find((id) => !reading.features[id]);
-    if (!miss) return "Everything the crowd loves is in there. Now make it yours: take one thing away and see if they still move.";
+    if (!miss) return "Every idea on this courtyard\u2019s dance checklist is in there. Now make it yours: take one thing away and see if they still move.";
     const tips = {
       pulse: "Try a kick on step 1 and step 9.",
       backbeat: "Try a snare or clap on steps 5 and 13 (beats 2 and 4).",
@@ -8237,41 +8482,50 @@
 
   // js/studio/main.js
   async function start() {
-    installPointerGuard();
-    document.documentElement.dataset.module = "studio";
-    const { main } = buildStudioShell(document.getElementById("app"));
-    const unlock = () => engine.unlock();
-    document.addEventListener("pointerup", unlock, { capture: true });
-    if (!window.PointerEvent) document.addEventListener("touchend", unlock, { capture: true, passive: true });
-    document.addEventListener("keydown", unlock, { capture: true });
-    await boot();
-    applySettings();
-    installEarCare();
-    installGold();
-    let conflictShown = false;
-    onChange((kind) => {
-      if (kind === "save" && app.save.status === "conflict" && !conflictShown) {
-        conflictShown = true;
-        openConflictDialog();
+    let started = false;
+    try {
+      installPointerGuard();
+      document.documentElement.dataset.module = "studio";
+      const { main } = buildStudioShell(document.getElementById("app"));
+      const unlock = () => engine.unlock();
+      document.addEventListener("pointerup", unlock, { capture: true });
+      if (!window.PointerEvent) document.addEventListener("touchend", unlock, { capture: true, passive: true });
+      document.addEventListener("keydown", unlock, { capture: true });
+      await boot();
+      applySettings();
+      installEarCare();
+      installGold();
+      installNoSaveWarning();
+      installSpareCopyWarning();
+      let conflictShown = false;
+      onChange((kind) => {
+        if (kind === "save" && app.save.status === "conflict" && !conflictShown) {
+          conflictShown = true;
+          openConflictDialog();
+        }
+        if (app.save.status !== "conflict") conflictShown = false;
+      });
+      onMediaChange(matchMedia("(prefers-reduced-motion: reduce)"), applySettings);
+      keepFocusIn(main);
+      startStudioRouter(main);
+      started = true;
+      if (new URLSearchParams(location.search).has("test")) {
+        window.__dtb = {
+          app,
+          engine,
+          app_mod: await Promise.resolve().then(() => (init_app(), app_exports)),
+          model: await Promise.resolve().then(() => (init_model(), model_exports)),
+          workspace: await Promise.resolve().then(() => (init_workspace(), workspace_exports)),
+          songgen: await Promise.resolve().then(() => (init_songgen(), songgen_exports)),
+          sessions: await Promise.resolve().then(() => (init_sessions(), sessions_exports))
+        };
       }
-      if (app.save.status !== "conflict") conflictShown = false;
-    });
-    matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", applySettings);
-    keepFocusIn(main);
-    startStudioRouter(main);
-    if (new URLSearchParams(location.search).has("test")) {
-      window.__dtb = {
-        app,
-        engine,
-        app_mod: await Promise.resolve().then(() => (init_app(), app_exports)),
-        model: await Promise.resolve().then(() => (init_model(), model_exports)),
-        workspace: await Promise.resolve().then(() => (init_workspace(), workspace_exports)),
-        songgen: await Promise.resolve().then(() => (init_songgen(), songgen_exports)),
-        sessions: await Promise.resolve().then(() => (init_sessions(), sessions_exports))
-      };
+      registerOffline();
+      document.documentElement.dataset.ready = "true";
+    } catch (err) {
+      if (started) console.error(err);
+      else showStartFailure(err, "The Studio");
     }
-    registerOffline();
-    document.documentElement.dataset.ready = "true";
   }
   start();
 })();

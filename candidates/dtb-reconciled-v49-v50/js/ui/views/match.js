@@ -33,7 +33,7 @@ export function matchListView(main) {
         const n = best[r.id] || 0;
         return h('li', null, open
           ? h('a', { class: 'btn', href: `#/match/${r.id}`, 'data-round': r.id }, `${r.title} · `, starsImg(n))
-          : h('span', { class: 'btn locked', 'aria-disabled': 'true', 'data-round': r.id }, `${r.title} 🔒`));
+          : h('span', { class: 'btn locked', 'data-round': r.id, 'data-locked': '' }, `${r.title} · Locked `, h('span', { 'aria-hidden': 'true' }, '🔒')));
       })))),
     h('p', { class: 'small muted' }, 'Earn at least one star in a round to open the next. Groove Match never changes your saved beats or your lessons.'),
     h('nav', { class: 'machine-links', 'aria-label': 'More' }, h('a', { class: 'btn', href: '#/' }, 'Back to the beat machine'))));

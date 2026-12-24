@@ -149,6 +149,18 @@ export function reconcile() {
 
 export const inRecovery = () => app.save.status === 'unknown' || app.save.status === 'conflict';
 
+// On pagehide, write at once (not after a promise turn) through the same store path. Same guards as saveNow and
+// never during save recovery. If another write is still queued, it falls back to the usual saveNow. (review V1)
+function saveOnPageHide() {
+  if (!isDirty() || !canWrite() || saving || inRecovery()) return null;
+  if (typeof app.store.commitSync !== 'function') return null;
+  const result = app.store.commitSync(app.ws, app.generation);
+  if (!result) { saveNow(); return null; }
+  clearTimeout(saveTimer);
+  handleResult(result);
+  return result;
+}
+
 // Explicit recovery: adopt the stored version the person saw (confirmation happens in the UI).
 // Returns { ok } or { ok: false, reason }; a changed store refreshes what the person sees.
 export function useStoredVersion() {
@@ -293,6 +305,10 @@ function becomeWritable() {
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => {
     // Best effort only; never advertised as guaranteed.
-    if (isDirty() && canWrite() && !saving) saveNow();
+    saveOnPageHide();
+  });
+  // phones often hide a page and never fire pagehide (review P11)
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && isDirty() && canWrite() && !saving && !inRecovery()) saveNow();
   });
 }

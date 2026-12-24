@@ -56,7 +56,7 @@ export function homeView(main) {
         h('a', { class: 'btn big', href: '#/create' }, 'Free Create'),
         h('a', { class: 'btn', href: '#/library' }, 'My library'),
         h('a', { class: 'btn', href: '#/cards', 'data-link': 'cards' }, `Sound Cards (${ownedCards(ws).length} of ${CARDS.length})`)),
-      h('figure', { class: 'town-map-wrap', 'aria-label': 'Map of College Town: the six lessons along one road. The lesson list below has the same links.' }, townMap(ws, firstOpen ? firstOpen.id : null)),
+      h('figure', { class: 'town-map-wrap', 'aria-label': 'Map of the Drop the Beat neighbourhood: the six lessons along one road. The lesson list below has the same links.' }, townMap(ws, firstOpen ? firstOpen.id : null)),
       complete ? h('p', { class: 'note ok' }, '★ Campaign complete! Everything is replayable, and Free Create is all yours.') : null,
       app.legacyKeys.length ? h('p', { class: 'note small' }, 'Earlier Riff City data was found in this browser. Drop the Beat does not read, change or remove it.') : null),
     h('section', { 'aria-labelledby': 'lessons-h' },

@@ -22,7 +22,7 @@
   }
 
   function show(failed) {
-    if (ready()) return;
+    if (ready() || document.querySelector('.boot-error')) return; // the game has said it could not start (js/ui/safety.js)
     if (note) { if (failed) note.querySelector('p').textContent = failText; return; }
     note = document.createElement('div');
     note.className = 'bootfail';

@@ -13,8 +13,8 @@ function worker(net, kept) {
     async match(r, o = {}) { const u = new URL(typeof r === 'string' ? at(r) : r.url); if (o.ignoreSearch) u.search = ''; return store.get(u.href)?.clone(); },
     async put(r, res) { store.set(r.url, res); },
   };
-  vm.runInNewContext(code, { self: { addEventListener: (t, f) => { on[t] = f; }, location: new URL(at('sw.js')), clients: {} }, caches: { open: async () => cache }, fetch: net, URL, console });
-  return (u, mode = 'navigate') => new Promise((ok, no) => on.fetch({ request: { url: at(u), method: 'GET', mode }, respondWith: (p) => p.then(async (r) => ok([r.status, await r.text()]), no) }));
+  vm.runInNewContext(code, { self: { addEventListener: (t, f) => { on[t] = f; }, location: new URL(at('sw.js')), clients: {} }, caches: { open: async () => cache }, fetch: net, URL, console, clearTimeout, setTimeout: (go, ms, v) => setTimeout(go, ms / 100, v) }); // 3 s becomes 30 ms
+  return (u, mode = 'navigate') => new Promise((ok, no) => on.fetch({ request: { url: at(u), method: 'GET', mode }, waitUntil() {}, respondWith: (p) => p.then(async (r) => ok([r.status, await r.text()]), no) }));
 }
 const answer = (status) => async () => new Response('from the server', { status });
 const KEPT = { 'index.html': 'saved game', 'studio.html': 'saved studio', 'app.js': 'saved code' };
@@ -35,4 +35,11 @@ test('no connection opens the saved copy, and fails only when there is none', as
   const off = async () => { throw new TypeError('no connection'); };
   assert.deepEqual(await worker(off, KEPT)('studio.html'), [200, 'saved studio']);
   await assert.rejects(worker(off, KEPT)('new.js', 'no-cors'));
+});
+test('a stalled connection opens the saved copy after 3 seconds, and waits when there is none (December 14, V9)', async () => {
+  let answered = false;
+  const slow = () => new Promise((r) => { setTimeout(() => { answered = true; r(new Response('from the server')); }, 200); });
+  assert.deepEqual(await worker(slow, KEPT)('index.html'), [200, 'saved game']);
+  assert.equal(answered, false, 'it did not wait for the server');
+  assert.deepEqual(await worker(slow, KEPT)('new.js', 'no-cors'), [200, 'from the server']);
 });

@@ -2,7 +2,7 @@
 import { SIXTEENTH, EIGHTH, DRUM_TRACKS } from './constants.js';
 import { defaultTracks } from './model.js';
 import { seededId, newCreationId, newPatternId, newSectionId, defaultRandom } from './ids.js';
-import { generateName } from './names.js';
+import { generateName, ADJECTIVES, NOUNS } from './names.js';
 import { barTicks, CHORDS } from './music.js';
 
 function patternFromSpec(spec, id) {
@@ -71,7 +71,7 @@ export function buildCreation(spec, options = {}) {
   }
   const sections = (spec.sections || []).map(([key, repeats, role], k) => ({ id: sid(k), pattern: keyToId[key], repeats, role }));
   const name = seed
-    ? { list: 1, a: parseInt(seededId('', 2, seed + '/a'), 36) % 64, n: parseInt(seededId('', 2, seed + '/n'), 36) % 64, num: 1 }
+    ? { list: 1, a: parseInt(seededId('', 2, seed + '/a'), 36) % ADJECTIVES.length, n: parseInt(seededId('', 2, seed + '/n'), 36) % NOUNS.length, num: 1 }
     : generateName(existingNames, random);
   return {
     id: seed ? seededId('c_', 16, seed) : newCreationId(random),

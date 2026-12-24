@@ -2,10 +2,38 @@
 import { h } from './dom.js';
 import { markPanelOpened } from './guard.js';
 
+// review V6: browsers without <dialog> (old Safari before 15.4) get a plain fixed
+// panel with the same buttons. Only the confirm button confirms; Escape closes as Cancel.
+function fallbackDialog(dlg) {
+  dlg.open = false;
+  dlg.returnValue = "";
+  dlg.setAttribute("role", "dialog");
+  dlg.setAttribute("aria-modal", "true");
+  dlg.showModal = () => {
+    dlg.open = true;
+    dlg.setAttribute("open", "");
+    dlg.classList.add("dialog-fallback");
+  };
+  dlg.close = (value) => {
+    if (!dlg.open) return;
+    dlg.open = false;
+    dlg.removeAttribute("open");
+    if (value !== undefined) dlg.returnValue = String(value);
+    dlg.dispatchEvent(new Event("close"));
+  };
+  dlg.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      dlg.close("");
+    }
+  });
+}
+
 export function openDialog({ title, body, actions, labelledBy, onClose, className }) {
   const opener = document.activeElement;
   const titleId = labelledBy || `dlg-${Math.random().toString(36).slice(2)}`;
   const dlg = h('dialog', { class: ['dialog', className], 'aria-labelledby': titleId });
+  if (typeof dlg.showModal !== 'function') fallbackDialog(dlg);
   const close = (value) => {
     if (dlg.open) dlg.close(value === undefined ? '' : String(value));
   };

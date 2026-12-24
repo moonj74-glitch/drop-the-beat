@@ -1,7 +1,7 @@
 // Shared constants. Pure: no DOM, audio or storage access.
 
 export const APP_NAME = 'Drop the Beat';
-export const APP_VERSION = '0.2.0-test';
+export const APP_VERSION = '0.2.4-test';
 // Schema version is independent of the application version.
 export const SCHEMA_VERSION = 1;
 
