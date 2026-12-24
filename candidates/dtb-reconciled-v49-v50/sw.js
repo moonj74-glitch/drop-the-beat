@@ -1,5 +1,6 @@
 // Offline support for Drop the Beat. Network first: whenever the server answers, its
-// files are used (and a copy kept); only when the network fails are cached copies served.
+// files are used (and a copy kept); when the network fails, or the server answers with an
+// error of its own (500 and up), cached copies are served.
 // Only the game's own same-origin files are handled. Nothing is sent anywhere.
 const CACHE = 'drop-the-beat-files-v4';
 
@@ -32,18 +33,20 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    const saved = async () => {
+      const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+      if (hit || req.mode !== 'navigate') return hit;
+      const page = new URL(req.url).pathname.endsWith('studio.html') ? 'studio.html' : 'index.html';
+      return cache.match(page);
+    };
     try {
       const res = await fetch(req);
       if (res.ok) cache.put(req, res.clone());
+      if (res.status >= 500) return (await saved()) || res;
       return res;
     } catch (err) {
-      const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-      if (hit) return hit;
-      if (req.mode === 'navigate') {
-        const page = new URL(req.url).pathname.endsWith('studio.html') ? 'studio.html' : 'index.html';
-        const shell = await cache.match(page);
-        if (shell) return shell;
-      }
+      const copy = await saved();
+      if (copy) return copy;
       throw err;
     }
   })());
