@@ -13,7 +13,7 @@
   var APP_VERSION, SCHEMA_VERSION, FORMAT_WORKSPACE, FORMAT_CODE, STORAGE_KEYS, LEGACY_KEY_PREFIX, PPQ, SIXTEENTH, EIGHTH, CEILING, TRACK_IDS, DRUM_TRACKS, PITCHED_TRACKS, MONO_TRACKS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, SAVE;
   var init_constants = __esm({
     "js/core/constants.js"() {
-      APP_VERSION = "0.2.4-test";
+      APP_VERSION = "0.2.5-test";
       SCHEMA_VERSION = 1;
       FORMAT_WORKSPACE = "drop-the-beat.workspace";
       FORMAT_CODE = "drop-the-beat.code";
@@ -4136,6 +4136,15 @@
     setTimeout(() => t.classList.add("out"), 1800);
     setTimeout(() => t.remove(), 2300);
   }
+  function keepClearOf(header) {
+    const set2 = () => {
+      const stays = getComputedStyle(header).position === "sticky";
+      document.documentElement.style.scrollPaddingTop = stays ? `${header.offsetHeight + 8}px` : "";
+    };
+    if (window.ResizeObserver) new ResizeObserver(set2).observe(header);
+    window.addEventListener("resize", set2);
+    set2();
+  }
 
   // js/ui/navtoggle.js
   function navToggle(header, nav) {
@@ -4517,6 +4526,7 @@
       h("span", { class: "small muted" }, "Local test build. The Studio has no microphone or recording features.")
     );
     root.replaceChildren(header, main, footer, h("div", { id: "announcer", class: "visually-hidden", "aria-live": "polite" }));
+    keepClearOf(header);
     const render = () => {
       const st = saveStatusText();
       status.textContent = st.text;

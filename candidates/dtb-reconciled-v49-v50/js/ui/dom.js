@@ -124,3 +124,15 @@ export function toast(message) {
   setTimeout(() => t.classList.add('out'), 1800);
   setTimeout(() => t.remove(), 2300);
 }
+
+/** The header stays on screen, so whatever the keyboard reaches must stop below it, not under it. Its height changes with the
+ *  window and the text size, so it is measured. (0.2.5-test) */
+export function keepClearOf(header) {
+  const set = () => {
+    const stays = getComputedStyle(header).position === 'sticky';
+    document.documentElement.style.scrollPaddingTop = stays ? `${header.offsetHeight + 8}px` : '';
+  };
+  if (window.ResizeObserver) new ResizeObserver(set).observe(header);
+  window.addEventListener('resize', set);
+  set();
+}

@@ -1,5 +1,5 @@
 // App shell: header, navigation, the always-visible save status and settings application.
-import { h, button } from './dom.js';
+import { h, button, keepClearOf } from './dom.js';
 import { navToggle } from './navtoggle.js';
 import { app, onChange, isDirty, retrySave, reconcile } from './app.js';
 import { pageLink } from './leave.js';
@@ -48,6 +48,7 @@ export function buildShell(root) {
     h('a', { href: '#/help', 'data-help-link': '' }, 'How to play'), ' · ', h('a', { href: '#/privacy' }, 'Privacy'), ' · ', h('a', { href: '#/about' }, 'About and sources'), ' · ',
     h('span', { class: 'small muted' }, 'Local test build. Recording features are not part of this build.'));
   root.replaceChildren(header, main, footer, h('div', { id: 'announcer', class: 'visually-hidden', 'aria-live': 'polite' }));
+  keepClearOf(header);
 
   const render = () => {
     const st = saveStatusText();

@@ -88,3 +88,7 @@ The public copy (`play-drop-the-beat`, branch `claude/grev-fixes-v1`, 17 commits
 - the tempo slider keeps a tempo outside 60 to 180; the crowd panel explains its points; locked rounds say "Locked"; the tab title follows the page.
 
 Kept from this source where both had changed the same thing: a server error page never replaces the saved copy. `tests/browser/december14.test.mjs`: 8 checks, all 8 fail on `e3b29f4`. `lowcut.test.mjs`: its count of filters now expects one per track.
+
+## 0.2.5-test (2026-12-24, Claude, claude-opus-5-6)
+
+What the keyboard reaches no longer stops under the header (18 of 62 stops on the beat machine did, going backward with Shift+Tab). The header's height is measured (`keepClearOf` in `js/ui/dom.js`, used by both shells). Test: `tests/browser/top-bar.cjs` (7 checks; fails on 0.2.4-test).

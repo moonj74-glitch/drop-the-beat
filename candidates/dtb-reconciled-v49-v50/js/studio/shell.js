@@ -1,5 +1,5 @@
 // Studio shell: its own header, navigation and footer, sharing Drop the Beat's save status.
-import { h, button } from '../ui/dom.js';
+import { h, button, keepClearOf } from '../ui/dom.js';
 import { navToggle } from '../ui/navtoggle.js';
 import { app, onChange, retrySave, reconcile } from '../ui/app.js';
 import { saveStatusText } from '../ui/shell.js';
@@ -35,6 +35,7 @@ export function buildStudioShell(root) {
     pageLink('index.html#/help', 'How to play'), ' · ', h('a', { href: '#/privacy' }, 'Privacy'), ' · ', pageLink('index.html#/about', 'About and sources'), ' · ',
     h('span', { class: 'small muted' }, 'Local test build. The Studio has no microphone or recording features.'));
   root.replaceChildren(header, main, footer, h('div', { id: 'announcer', class: 'visually-hidden', 'aria-live': 'polite' }));
+  keepClearOf(header);
 
   const render = () => {
     const st = saveStatusText();

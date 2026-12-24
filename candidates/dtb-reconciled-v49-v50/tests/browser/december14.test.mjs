@@ -1,4 +1,4 @@
-// The repairs made on the public copy on December 14, 2026 (its 0.2.1 to 0.2.3 tests), now in the source (0.2.4-test).
+// The repairs made on the public copy on December 14, 2026 (its 0.2.1 to 0.2.3 tests), now in the source (0.2.5-test).
 // Claude, Opus 5.6 (claude-opus-5-6), 2026-12-23. Made-up player only.
 import test from 'node:test';
 import assert from 'node:assert/strict';

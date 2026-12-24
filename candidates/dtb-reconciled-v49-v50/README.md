@@ -1,4 +1,4 @@
-# Drop the Beat — local test build (0.2.4-test)
+# Drop the Beat — local test build (0.2.5-test)
 
 **First screen: the beat machine** (`#/`), hosted by DJ Penny (fictional). It has six live drum pads (tap, click, Enter/Space, or keys 1–6), a 16-step loop grid with an editable starter groove, Play, Stop, Tempo, Undo and Clear.
 - The page never plays sound on load. The first pad or Play tap turns audio on.
