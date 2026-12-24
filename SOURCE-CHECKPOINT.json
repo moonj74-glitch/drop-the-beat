@@ -1,5 +1,6 @@
 {
   "project": "drop-the-beat",
+  "note": "Historical: the fingerprints of the package as it was accepted (see provenance), not of the files as they are now. Do not remake this list; git holds every later version.",
   "provenance": {
     "version": "DTBv38",
     "format": "complete runnable static source snapshot",

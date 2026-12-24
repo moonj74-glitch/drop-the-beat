@@ -92,3 +92,7 @@ Kept from this source where both had changed the same thing: a server error page
 ## 0.2.5-test (2026-12-24, Claude, claude-opus-5-6)
 
 What the keyboard reaches no longer stops under the header (18 of 62 stops on the beat machine did, going backward with Shift+Tab). The header's height is measured (`keepClearOf` in `js/ui/dom.js`, used by both shells). Test: `tests/browser/top-bar.cjs` (7 checks; fails on 0.2.4-test).
+
+## Is the live copy in this source? (2026-12-24, Claude, claude-opus-5-6)
+
+The live copy (`play-drop-the-beat` main, 78ff25c, cache `files-v89`) was compared byte for byte with every stored build. Its closest one is `3766702`: `studio.js`, the pages, the styles and the icon are the same or stored; `app.js` differs in one repair only (25 lines), and `sw.js` in its cache name only. That repair, `followOutputLoop` (in a loop, the lit step follows what is heard, not what is already queued), is in no branch under that name. This source does the same for every loop with `prevTimeline` in `js/audio/engine.js` (`tests/unit/playhead.test.mjs`), so nothing is lost when a newer version replaces the live one.
