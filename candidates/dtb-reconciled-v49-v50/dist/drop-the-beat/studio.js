@@ -13,7 +13,7 @@
   var APP_VERSION, SCHEMA_VERSION, FORMAT_WORKSPACE, FORMAT_CODE, STORAGE_KEYS, LEGACY_KEY_PREFIX, PPQ, SIXTEENTH, EIGHTH, CEILING, TRACK_IDS, DRUM_TRACKS, PITCHED_TRACKS, MONO_TRACKS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, SAVE;
   var init_constants = __esm({
     "js/core/constants.js"() {
-      APP_VERSION = "0.2.6-test";
+      APP_VERSION = "0.2.7-test";
       SCHEMA_VERSION = 1;
       FORMAT_WORKSPACE = "drop-the-beat.workspace";
       FORMAT_CODE = "drop-the-beat.code";
@@ -1195,7 +1195,7 @@
     return bump({ ...c, patterns, main });
   }
   function setPatternBars(c, pid, bars) {
-    return withPattern(c, pid, (p) => {
+    const next = withPattern(c, pid, (p) => {
       if (bars === p.bars) return p;
       const len = barTicks(p.meter) * bars;
       if (len > LIMITS.maxPatternTicks || bars < 1) throw new ModelError("bars-range", "That length is not supported.");
@@ -1204,6 +1204,8 @@
       }
       return { ...p, bars };
     });
+    checkArrangement(next, next.sections);
+    return next;
   }
   function setPatternMeter(c, pid, meter2) {
     return withPattern(c, pid, (p) => {
@@ -3579,6 +3581,7 @@
     if (rv.kind === "changed-absent") {
       app.store.expected = { kind: "none" };
       app.store.writable = !app.hold;
+      if (isDirty() && canWrite()) scheduleSave(0);
     }
     notify("mode");
   }
@@ -4501,7 +4504,11 @@
     const header = h(
       "header",
       { class: "app-header" },
-      h("a", { class: "skip", href: "#main" }, "Skip to content"),
+      h("a", { class: "skip", href: "#main", on: { click: (e) => {
+        e.preventDefault();
+        main.focus();
+        main.scrollIntoView();
+      } } }, "Skip to content"),
       h("a", { class: "brand", href: "#/", "aria-label": "The Studio \u2014 home" }, logo(), h("span", null, "The Studio")),
       h(
         "nav",
@@ -5494,6 +5501,7 @@
   function transport(opts) {
     const id = opts.id || newSourceId("tr");
     const stamps = /* @__PURE__ */ new Map();
+    const scopes = /* @__PURE__ */ new Map();
     const wrap = h("div", { class: "transport", role: "group", "aria-label": opts.label || "Playback" });
     const playBtn = h("button", { type: "button", class: "btn play primary", key: `${id}-play`, "aria-pressed": "false" }, icon("play"), h("span", { class: "lbl" }, "Play"));
     const status = h("p", { class: "transport-status", "aria-live": "polite" });
@@ -5507,8 +5515,10 @@
         loop,
         build: (cycle) => {
           stamps.set(cycle, opts.editStamp ? opts.editStamp() : 0);
+          const playing2 = scope2();
+          scopes.set(cycle, playing2);
           return buildTimeline(opts.getCreation(), {
-            scope: scope2(),
+            scope: playing2,
             patternId: opts.getPatternId ? opts.getPatternId() : void 0,
             loops: 1,
             solo: opts.getSolo ? opts.getSolo() : null,
@@ -5551,10 +5561,10 @@
       if (ev && ev.id === id) {
         if (ev.cycle !== void 0) {
           const finished = ev.cycle - 1;
-          if (stamps.get(finished) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard();
+          if (stamps.get(finished) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard(scopes.get(finished));
           if (opts.onCycle) opts.onCycle(ev.cycle);
         }
-        if (ev.musicEnded && stamps.get(0) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard();
+        if (ev.musicEnded && stamps.get(0) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard(scopes.get(0));
       }
       render();
     }));
@@ -7761,7 +7771,7 @@
       if (!engine.source || engine.source.id !== tr._id) return;
       const t = getTrack(cur(), ev.track);
       if (!t) return;
-      mq.push({ when, track: ev.track, amt: (ev.vel || 100) / 127 * (t.level || 0) * 1.25 });
+      mq.push({ when, track: ev.track, amt: (ev.vel ?? 0.79) * (t.level || 0) * 1.25 });
       if (mraf === null) mraf = requestAnimationFrame(mloop);
     }));
     track(engine.on((eng, ev) => {

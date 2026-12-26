@@ -91,7 +91,7 @@ export function runStep(ref, main, { onDone } = {}) {
     let keepNew = true;
     if (replay) {
       keepNew = await new Promise((resolve) => {
-        let choice = false;
+        let choice = null; // closed without choosing (Escape): back to the step, with the new work still there
         openDialog({
           title: 'Keep which version?',
           body: h('p', null, 'You replayed this step. Keep your new work, or keep what you had before? Keep Earlier leaves your saved progress and creations exactly as they were.'),
@@ -102,6 +102,7 @@ export function runStep(ref, main, { onDone } = {}) {
           onClose: () => resolve(choice),
         });
       });
+      if (keepNew === null) { continueBtn.focus(); return; }
     }
     if (keepNew) update((ws) => applyCompletion(ws, step, work, { random: defaultRandom }));
     engine.stop();

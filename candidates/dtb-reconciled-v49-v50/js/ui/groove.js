@@ -61,14 +61,19 @@ export function grooveBlock(block, ctx, s) {
   function buildGrid() {
     grid = stepGrid({
       getCreation: () => s.creation, apply: doc.apply, getPatternId: () => s.creation.main, lanes: lanes(),
-      stepTicks: SIXTEENTH, transportId: tr._id, percSelect: false, hint: hint ? { track: hint.track, step: hint.step } : null,
+      stepTicks: SIXTEENTH, transportId: tr._id, percSelect: false, get hint() { return hint; }, // read at each drawing, so it goes once the step is fixed
     });
-    if (!s.full) grid.state.part = block.layers[s.layer].track;
+    if (!s.full) { grid.state.part = block.layers[s.layer].track; grid.refresh(); }
     gridWrap.replaceChildren(grid);
   }
 
   function evaluate() {
     const p = getPattern(s.creation, s.creation.main);
+    // Undo can take a hit out of a layer that is already locked: go back to that layer, so it can be put in again.
+    if (!s.full || !block.variation) {
+      const broken = block.layers.slice(0, s.full ? n : s.layer).findIndex((l) => !compareCells(stepsToCells(l.steps), laneCells(p, l.track, SIXTEENTH)).exact);
+      if (broken >= 0) { s.layer = broken; s.full = false; buildGrid(); }
+    }
     if (!s.full) {
       const L = block.layers[s.layer];
       const cmp = compareCells(stepsToCells(L.steps), laneCells(p, L.track, SIXTEENTH));

@@ -318,7 +318,7 @@ export function deskView(id, main) {
     if (!engine.source || engine.source.id !== tr._id) return;
     const t = getTrack(cur(), ev.track);
     if (!t) return;
-    mq.push({ when, track: ev.track, amt: (ev.vel || 100) / 127 * (t.level || 0) * 1.25 });
+    mq.push({ when, track: ev.track, amt: (ev.vel ?? 0.79) * (t.level || 0) * 1.25 });
     if (mraf === null) mraf = requestAnimationFrame(mloop);
   }));
   track(engine.on((eng, ev) => { if (ev && (ev.stopped || ev.paused || ev.ended)) mq = []; }));

@@ -13,7 +13,7 @@
   var APP_VERSION, SCHEMA_VERSION, FORMAT_WORKSPACE, FORMAT_CODE, STORAGE_KEYS, LEGACY_KEY_PREFIX, PPQ, SIXTEENTH, EIGHTH, CEILING, TRACK_IDS, DRUM_TRACKS, PITCHED_TRACKS, MONO_TRACKS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, SAVE;
   var init_constants = __esm({
     "js/core/constants.js"() {
-      APP_VERSION = "0.2.6-test";
+      APP_VERSION = "0.2.7-test";
       SCHEMA_VERSION = 1;
       FORMAT_WORKSPACE = "drop-the-beat.workspace";
       FORMAT_CODE = "drop-the-beat.code";
@@ -1195,7 +1195,7 @@
     return bump({ ...c, patterns, main });
   }
   function setPatternBars(c, pid, bars) {
-    return withPattern(c, pid, (p) => {
+    const next = withPattern(c, pid, (p) => {
       if (bars === p.bars) return p;
       const len = barTicks(p.meter) * bars;
       if (len > LIMITS.maxPatternTicks || bars < 1) throw new ModelError("bars-range", "That length is not supported.");
@@ -1204,6 +1204,8 @@
       }
       return { ...p, bars };
     });
+    checkArrangement(next, next.sections);
+    return next;
   }
   function setPatternMeter(c, pid, meter) {
     return withPattern(c, pid, (p) => {
@@ -3750,6 +3752,7 @@
     if (rv.kind === "changed-absent") {
       app.store.expected = { kind: "none" };
       app.store.writable = !app.hold;
+      if (isDirty() && canWrite()) scheduleSave(0);
     }
     notify("mode");
   }
@@ -4407,7 +4410,11 @@
     const header = h(
       "header",
       { class: "app-header" },
-      h("a", { class: "skip", href: "#main" }, "Skip to content"),
+      h("a", { class: "skip", href: "#main", on: { click: (e) => {
+        e.preventDefault();
+        main.focus();
+        main.scrollIntoView();
+      } } }, "Skip to content"),
       h("a", { class: "brand", href: "#/", "aria-label": "Drop the Beat \u2014 beat machine" }, logo(), h("span", null, "Drop the Beat")),
       h(
         "nav",
@@ -5729,6 +5736,7 @@
   function transport(opts) {
     const id = opts.id || newSourceId("tr");
     const stamps = /* @__PURE__ */ new Map();
+    const scopes = /* @__PURE__ */ new Map();
     const wrap = h("div", { class: "transport", role: "group", "aria-label": opts.label || "Playback" });
     const playBtn = h("button", { type: "button", class: "btn play primary", key: `${id}-play`, "aria-pressed": "false" }, icon("play"), h("span", { class: "lbl" }, "Play"));
     const status = h("p", { class: "transport-status", "aria-live": "polite" });
@@ -5742,8 +5750,10 @@
         loop,
         build: (cycle) => {
           stamps.set(cycle, opts.editStamp ? opts.editStamp() : 0);
+          const playing = scope2();
+          scopes.set(cycle, playing);
           return buildTimeline(opts.getCreation(), {
-            scope: scope2(),
+            scope: playing,
             patternId: opts.getPatternId ? opts.getPatternId() : void 0,
             loops: 1,
             solo: opts.getSolo ? opts.getSolo() : null,
@@ -5786,10 +5796,10 @@
       if (ev && ev.id === id) {
         if (ev.cycle !== void 0) {
           const finished = ev.cycle - 1;
-          if (stamps.get(finished) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard();
+          if (stamps.get(finished) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard(scopes.get(finished));
           if (opts.onCycle) opts.onCycle(ev.cycle);
         }
-        if (ev.musicEnded && stamps.get(0) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard();
+        if (ev.musicEnded && stamps.get(0) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard(scopes.get(0));
       }
       render();
     }));
@@ -8021,7 +8031,7 @@
       scope: () => state.scope,
       getSolo: () => state.solo,
       editStamp: doc.stamp,
-      onHeard: onHeard ? () => onHeard(state.scope) : void 0
+      onHeard: onHeard ? (played) => onHeard(played) : void 0
     });
     const undoBtn = button("Undo", () => doc.undo(), { class: "btn", key: "undo", "data-action": "undo" });
     const ts = tempoSwing({ getCreation: doc.get, apply: doc.apply, setTempo, setSwing });
@@ -8561,13 +8571,27 @@
         stepTicks: SIXTEENTH,
         transportId: tr._id,
         percSelect: false,
-        hint: hint ? { track: hint.track, step: hint.step } : null
+        get hint() {
+          return hint;
+        }
+        // read at each drawing, so it goes once the step is fixed
       });
-      if (!s2.full) grid.state.part = block.layers[s2.layer].track;
+      if (!s2.full) {
+        grid.state.part = block.layers[s2.layer].track;
+        grid.refresh();
+      }
       gridWrap.replaceChildren(grid);
     }
     function evaluate() {
       const p = getPattern(s2.creation, s2.creation.main);
+      if (!s2.full || !block.variation) {
+        const broken = block.layers.slice(0, s2.full ? n : s2.layer).findIndex((l) => !compareCells(stepsToCells(l.steps), laneCells(p, l.track, SIXTEENTH)).exact);
+        if (broken >= 0) {
+          s2.layer = broken;
+          s2.full = false;
+          buildGrid();
+        }
+      }
       if (!s2.full) {
         const L = block.layers[s2.layer];
         const cmp = compareCells(stepsToCells(L.steps), laneCells(p, L.track, SIXTEENTH));
@@ -8811,6 +8835,8 @@
     s2.short = s2.short || { decay: 0.35, heard: false };
     s2.long = s2.long || { decay: 0.35, heard: false };
     const wrap = h("div", { class: "block kicklab" });
+    let chosen = null;
+    const useKick = (k) => ctx.doc.apply((c) => setTrack(c, "kick", { params: { decay: s2[k].decay } }));
     const slot = (key, title, need) => {
       const o = s2[key];
       const box = h("div", { class: "kick-slot", "data-slot": key });
@@ -8834,15 +8860,21 @@
               key: `${key}-decay`,
               "data-slider": key,
               "aria-valuetext": `${o.decay.toFixed(2)} seconds`,
-              on: { input: (e) => {
-                o.decay = Number(e.target.value);
-                o.heard = false;
-                value.textContent = `${o.decay.toFixed(2)} s`;
-                status.textContent = statusText2();
-                ctx.changed();
-              } }
+              on: {
+                input: (e) => {
+                  o.decay = Number(e.target.value);
+                  o.heard = false;
+                  value.textContent = `${o.decay.toFixed(2)} s`;
+                  status.textContent = statusText2();
+                  ctx.changed();
+                },
+                change: () => {
+                  if (chosen === key) useKick(key);
+                }
+              }
             })
           ),
+          // the song follows the kick it uses
           exampleButton({
             label: "Hear this kick",
             key: `${key}-hear`,
@@ -8880,8 +8912,9 @@
       ...["short", "long"].map((k) => h(
         "label",
         { class: "radio" },
-        h("input", { type: "radio", name: "kickchoice", value: k, key: `choice-${k}`, on: { change: () => {
-          ctx.doc.apply((c) => setTrack(c, "kick", { params: { decay: s2[k].decay } }));
+        h("input", { type: "radio", name: "kickchoice", value: k, key: `choice-${k}`, checked: chosen === k, on: { change: () => {
+          chosen = k;
+          useKick(k);
           announce(`The ${k} kick will be used in your song.`);
         } } }),
         ` The ${k} kick`
@@ -10134,7 +10167,7 @@
       let keepNew = true;
       if (replay) {
         keepNew = await new Promise((resolve2) => {
-          let choice = false;
+          let choice = null;
           openDialog({
             title: "Keep which version?",
             body: h("p", null, "You replayed this step. Keep your new work, or keep what you had before? Keep Earlier leaves your saved progress and creations exactly as they were."),
@@ -10151,6 +10184,10 @@
             onClose: () => resolve2(choice)
           });
         });
+        if (keepNew === null) {
+          continueBtn.focus();
+          return;
+        }
       }
       if (keepNew) update((ws) => applyCompletion(ws, step, work, { random: defaultRandom }));
       engine.stop();

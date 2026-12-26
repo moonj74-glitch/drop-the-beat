@@ -256,7 +256,7 @@ export function removePattern(c, pid) {
 }
 
 export function setPatternBars(c, pid, bars) {
-  return withPattern(c, pid, (p) => {
+  const next = withPattern(c, pid, (p) => {
     if (bars === p.bars) return p;
     const len = barTicks(p.meter) * bars;
     if (len > LIMITS.maxPatternTicks || bars < 1) throw new ModelError('bars-range', 'That length is not supported.');
@@ -265,6 +265,8 @@ export function setPatternBars(c, pid, bars) {
     }
     return { ...p, bars };
   });
+  checkArrangement(next, next.sections); // a longer pattern makes every section that plays it longer
+  return next;
 }
 
 export function setPatternMeter(c, pid, meter) {

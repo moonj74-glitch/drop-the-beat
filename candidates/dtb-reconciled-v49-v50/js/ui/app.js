@@ -298,7 +298,7 @@ function becomeWritable() {
   if (rv.kind === 'future') { app.mode = 'memory'; app.modeReason = 'future'; app.futureText = rv.text; }
   if (rv.kind === 'damaged') { app.hold = { kind: 'damaged' }; app.damaged = { text: rv.text, quarantined: false, error: 'Stored data changed and cannot be read.' }; }
   if (rv.kind === 'unavailable') { app.mode = 'memory'; app.modeReason = 'storage-blocked'; }
-  if (rv.kind === 'changed-absent') { app.store.expected = { kind: 'none' }; app.store.writable = !app.hold; }
+  if (rv.kind === 'changed-absent') { app.store.expected = { kind: 'none' }; app.store.writable = !app.hold; if (isDirty() && canWrite()) scheduleSave(0); }
   notify('mode');
 }
 

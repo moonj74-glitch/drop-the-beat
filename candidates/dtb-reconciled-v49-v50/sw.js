@@ -2,13 +2,21 @@
 // files are used (and a copy kept); when the network fails or stalls for 3 seconds, or the server
 // answers with an error of its own (500 and up), cached copies are served.
 // Only the game's own same-origin files are handled. Nothing is sent anywhere.
-const CACHE = 'drop-the-beat-files-v4';
+const CACHE = 'drop-the-beat-files-v5';
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'studio.html'])
-    // the built game's files, so either page opens offline after one visit (absent in the source tree)
-    .then(() => keep(c, ['app.js', 'studio.js', 'js/bootwatch.js', 'css/app.css', 'css/studio.css', 'assets/icon.svg', 'manifest.webmanifest'])))
-    .then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await c.addAll(['./', 'index.html', 'studio.html']);
+    // The built game (absent in the source tree): its pages, code and styles must ALL be stored before this version takes
+    // over. If one won't come (a weak connection) the install fails, the version before keeps its whole offline copy, and
+    // the browser tries again later.
+    const page = await (await c.match('index.html')).text();
+    const need = ['app.js', 'studio.js', 'css/app.css', 'css/studio.css'], extra = ['js/bootwatch.js', 'assets/icon.svg', 'manifest.webmanifest'];
+    if (/<script[^>]+src="app\.js/.test(page)) await c.addAll(need); else await keep(c, need);
+    await keep(c, extra);
+    await self.skipWaiting();
+  })());
 });
 
 // Best effort: a missing file is skipped, never fails the whole step.

@@ -23,6 +23,8 @@ export function kicklabBlock(block, ctx, s) {
   s.short = s.short || { decay: 0.35, heard: false };
   s.long = s.long || { decay: 0.35, heard: false };
   const wrap = h('div', { class: 'block kicklab' });
+  let chosen = null; // which kick the song uses
+  const useKick = (k) => ctx.doc.apply((c) => setTrack(c, 'kick', { params: { decay: s[k].decay } }));
   const slot = (key, title, need) => {
     const o = s[key];
     const box = h('div', { class: 'kick-slot', 'data-slot': key });
@@ -35,7 +37,8 @@ export function kicklabBlock(block, ctx, s) {
         h('label', { class: 'slider' }, h('span', null, 'Kick length '), value,
           h('input', { type: 'range', min: '0.08', max: '1.5', step: '0.01', value: String(o.decay), key: `${key}-decay`, 'data-slider': key,
             'aria-valuetext': `${o.decay.toFixed(2)} seconds`,
-            on: { input: (e) => { o.decay = Number(e.target.value); o.heard = false; value.textContent = `${o.decay.toFixed(2)} s`; status.textContent = statusText(); ctx.changed(); } } })),
+            on: { input: (e) => { o.decay = Number(e.target.value); o.heard = false; value.textContent = `${o.decay.toFixed(2)} s`; status.textContent = statusText(); ctx.changed(); },
+              change: () => { if (chosen === key) useKick(key); } } })), // the song follows the kick it uses
         exampleButton({ label: 'Hear this kick', key: `${key}-hear`, loops: 1,
           getCreation: () => { captured = o.decay; return buildCreation({ tempo: 96, lanes: { kick: [1, 5, 9, 13] }, params: { kick: { decay: o.decay } } }, { seed: `kick/${o.decay}` }); },
           onHeard: () => { if (captured === o.decay) { o.heard = true; status.textContent = statusText(); ctx.changed(); } } }),
@@ -54,7 +57,7 @@ export function kicklabBlock(block, ctx, s) {
   };
   const choice = h('fieldset', { class: 'kick-choice' }, h('legend', null, 'Which kick goes into your studio song?'),
     ...['short', 'long'].map((k) => h('label', { class: 'radio' },
-      h('input', { type: 'radio', name: 'kickchoice', value: k, key: `choice-${k}`, on: { change: () => { ctx.doc.apply((c) => setTrack(c, 'kick', { params: { decay: s[k].decay } })); announce(`The ${k} kick will be used in your song.`); } } }),
+      h('input', { type: 'radio', name: 'kickchoice', value: k, key: `choice-${k}`, checked: chosen === k, on: { change: () => { chosen = k; useKick(k); announce(`The ${k} kick will be used in your song.`); } } }),
       ` The ${k} kick`)));
   wrap.append(h('div', { class: 'kick-slots' }, slot('short', 'Short kick', 'a length of 0.20 seconds or less'), slot('long', 'Long kick', 'a length of 0.60 seconds or more')), choice);
   return wrap;

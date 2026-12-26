@@ -93,6 +93,7 @@ export function exampleButton({ label = 'Play example', getCreation, scope = 'pa
 export function transport(opts) {
   const id = opts.id || newSourceId('tr');
   const stamps = new Map();
+  const scopes = new Map();
   const wrap = h('div', { class: 'transport', role: 'group', 'aria-label': opts.label || 'Playback' });
   const playBtn = h('button', { type: 'button', class: 'btn play primary', key: `${id}-play`, 'aria-pressed': 'false' }, icon('play'), h('span', { class: 'lbl' }, 'Play'));
   const status = h('p', { class: 'transport-status', 'aria-live': 'polite' });
@@ -107,8 +108,10 @@ export function transport(opts) {
       loop,
       build: (cycle) => {
         stamps.set(cycle, opts.editStamp ? opts.editStamp() : 0);
+        const playing = scope(); // what this cycle plays, whatever is chosen while it sounds
+        scopes.set(cycle, playing);
         return buildTimeline(opts.getCreation(), {
-          scope: scope(),
+          scope: playing,
           patternId: opts.getPatternId ? opts.getPatternId() : undefined,
           loops: 1,
           solo: opts.getSolo ? opts.getSolo() : null,
@@ -149,10 +152,10 @@ export function transport(opts) {
     if (ev && ev.id === id) {
       if (ev.cycle !== undefined) {
         const finished = ev.cycle - 1;
-        if (stamps.get(finished) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard();
+        if (stamps.get(finished) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard(scopes.get(finished));
         if (opts.onCycle) opts.onCycle(ev.cycle);
       }
-      if (ev.musicEnded && stamps.get(0) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard();
+      if (ev.musicEnded && stamps.get(0) === (opts.editStamp ? opts.editStamp() : 0) && opts.onHeard) opts.onHeard(scopes.get(0));
     }
     render();
   }));

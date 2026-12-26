@@ -22,7 +22,7 @@ export function buildStudioShell(root) {
   const status = h('div', { class: 'save-status', id: 'save-status', role: 'status', 'aria-live': 'polite', 'data-save': '' });
   const actions = h('span', { class: 'save-actions' });
   const header = h('header', { class: 'app-header' },
-    h('a', { class: 'skip', href: '#main' }, 'Skip to content'),
+    h('a', { class: 'skip', href: '#main', on: { click: (e) => { e.preventDefault(); main.focus(); main.scrollIntoView(); } } }, 'Skip to content'),
     h('a', { class: 'brand', href: '#/', 'aria-label': 'The Studio — home' }, logo(), h('span', null, 'The Studio')),
     h('nav', { class: 'main-nav', 'aria-label': 'Main' },
       NAV.map(([href, label]) => h('a', { href, 'data-nav': href }, label)),

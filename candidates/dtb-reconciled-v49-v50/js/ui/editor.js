@@ -57,7 +57,7 @@ export function fullEditor({ doc, random, extraTools, features = {}, initialPart
     scope: () => state.scope,
     getSolo: () => state.solo,
     editStamp: doc.stamp,
-    onHeard: onHeard ? () => onHeard(state.scope) : undefined,
+    onHeard: onHeard ? (played) => onHeard(played) : undefined,
   });
   const undoBtn = button('Undo', () => doc.undo(), { class: 'btn', key: 'undo', 'data-action': 'undo' });
   const ts = tempoSwing({ getCreation: doc.get, apply: doc.apply, setTempo, setSwing });
