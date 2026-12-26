@@ -37,3 +37,15 @@ test('skins: Classic at first; an earned skin is announced once, equips at once 
   assert.deepEqual(w.errors, []);
   await ctx.close();
 });
+
+test('on a phone the pads come first and the locked skins last, under the challenges (0.2.6-test)', async () => {
+  for (const width of [360, 390, 700]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 844 } });
+    const page = await ctx.newPage();
+    await open(page, `${srv.base}?test=1`);
+    const order = await page.evaluate(() => ['.machine-head', '.hw-unit', '.crowd', '.challenge:last-of-type', '.skins', '.machine-links'].map((s) => [s, Math.round((s.startsWith('.challenge') ? [...document.querySelectorAll('.machine > .challenge')].pop() : document.querySelector('.machine > ' + s)).getBoundingClientRect().top)]));
+    const tops = order.map((x) => x[1]);
+    assert.deepEqual(tops, [...tops].sort((a, b) => a - b), `${width}: ${JSON.stringify(order)}`);
+    await ctx.close();
+  }
+});

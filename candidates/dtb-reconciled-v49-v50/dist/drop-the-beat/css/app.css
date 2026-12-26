@@ -600,7 +600,7 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
   .app-header.nav-open .main-nav { display: flex; }
   .machine { display: flex; flex-direction: column; }
   .machine > .machine-head { order: 0; } .machine > .tip { order: 1; } .machine > .hw-unit { order: 2; }
-  .machine > .crowd { order: 3; } .machine > .stage { order: 4; } .machine > .challenge { order: 5; } .machine > .machine-links { order: 6; }
+  .machine > .crowd { order: 3; } .machine > .stage { order: 4; } .machine > .challenge { order: 5; } .machine > .skins { order: 6; } .machine > .machine-links { order: 7; }
   /* review C7 (Z.ai): the header already shows "Saved on this device"; keep only warnings here */
   [data-machine-save]:not([data-state="warn"]) { display: none; }
 }

@@ -1,6 +1,6 @@
 {
   "name": "drop-the-beat",
-  "version": "0.2.5-test",
+  "version": "0.2.6-test",
   "private": true,
   "description": "Drop the Beat — playable local test build (plain HTML/CSS/JS, no runtime dependencies).",
   "type": "module",
