@@ -109,6 +109,7 @@ test('desk: set a low cut, Undo, keep it through reload, a share link and WAV ex
   assert.deepEqual(await ext(), { ...tags, hpf: { bass: 120 } }, 'Compare saves nothing');
   await page.waitForFunction(() => document.querySelector('#save-status').dataset.save === 'saved', null, { timeout: 8000 });
   await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === 'true' && !!window.__dtb?.app);
   await page.waitForSelector('[data-desk]');
   assert.equal(await page.locator('[data-hpf="bass"]').inputValue(), '120', 'kept after reload');
   assert.equal(await page.locator('[data-action="hpf-bypass"]').getAttribute('aria-pressed'), 'false', 'Compare starts off');
