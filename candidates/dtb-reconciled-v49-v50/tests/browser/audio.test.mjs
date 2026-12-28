@@ -10,15 +10,23 @@ let w;
 test.before(async () => {
   srv = await startServer();
   browser = await launch();
+});
+// Do not carry simulated visibility, UI, saves or dialogs into the next case.
+test.beforeEach(async () => {
   page = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
   page.setDefaultTimeout(20000);
   w = watch(page);
   await open(page, `${srv.base}?test=1`);
 });
+test.afterEach(async () => {
+  try { assert.deepEqual(w.errors, []); }
+  finally { await page.close(); }
+});
 test.after(async () => { await browser.close(); await srv.close(); });
 
 async function newBeatWith(cells) {
   await go(page, '#/create');
+  assert.deepEqual(await page.locator('dialog[open] h2').allTextContents(), [], 'unexpected modal before New beat');
   await page.click('[data-action="new-beat"]');
   await page.locator('.beat-editor').waitFor();
   for (const [t, s] of cells) await page.locator(`.cell[data-track="${t}"][data-step="${s}"]`).click();
