@@ -45,13 +45,36 @@ try {
   }
   const copy = (rel) => fs.cpSync(path.join(ROOT, rel), path.join(OUT, rel), { recursive: true });
   for (const rel of ['css', 'assets', 'manifest.webmanifest', 'sw.js', 'LICENSES.md', 'js/bootwatch.js']) copy(rel);
+  const integrity = f => 'sha256-' + createHash('sha256').update(f).digest('base64');
+  // Frozen SHA-256 for the deployed 31ebf42 and owner 7f7951b applications.
+  const legacy = {
+    7: {'app.js':'lN8/nLQ98mUxTUWft8M8T7yJtXB1ZiOB76QIPVIBl9s=', 'studio.js':'ggo4p6VDUUDL1WzcNWCjrJU0zOAwepyHllnh3fGhY78=', 'css/app.css':'1vaPG5VakNwEKUxpP7nitQHW9JvTfNg71m+bQId1M/4=', 'css/studio.css':'LWBLFxDit8cK4YH0HUtqbsAPjQk5hgu+nW9ofjz+G4g='},
+    8: {'app.js':'nO/Vr1tnPWOzHwBE/YANFR7Pxdsg8OUBISpdMhGFbK0=', 'studio.js':'4SeqiiVqqqlxF2IWaSueaTH/joLhsn0sFlUv/fALxEc=', 'css/app.css':'OvajCB9GnL6bbrSZVX5WaxU/jZhyOEM12TPZNLtbMfE=', 'css/studio.css':'LWBLFxDit8cK4YH0HUtqbsAPjQk5hgu+nW9ofjz+G4g='}
+  };
+  const repairs = JSON.parse(fs.readFileSync(path.join(ROOT,'tools/legacy-repair.json'),'utf8'));
+  const gen = 'drop-the-beat-pair-' + createHash('sha256').update(JSON.stringify(inventory(OUT)))
+    .update(JSON.stringify(repairs))
+    .update(fs.readFileSync(fileURLToPath(import.meta.url)))
+    .update(fs.readFileSync(path.join(ROOT,'tools/start-pair.js')))
+    .update(fs.readFileSync(path.join(ROOT,'index.html'))).update(fs.readFileSync(path.join(ROOT,'studio.html'))).digest('hex').slice(0,20);
+  const gate = fs.readFileSync(path.join(ROOT,'tools/start-pair.js'),'utf8').replace('GENERATION',gen)
+    .replace('LEGACY',()=>JSON.stringify(legacy)).replace('REPAIRS',()=>JSON.stringify(repairs));
   for (const [page, script] of [['index.html', 'app.js'], ['studio.html', 'studio.js']]) {
     let html = fs.readFileSync(path.join(ROOT, page), 'utf8');
     const tag = page === 'index.html' ? '<script type="module" src="js/main.js"></script>' : '<script type="module" src="js/studio/main.js"></script>';
     if (!html.includes(tag)) throw new Error(`${page}: module script tag not found`);
-    html = html.replace(tag, `<script src="${script}" defer></script>`);
+    const hashes = name => [...new Set(Object.values(legacy).map(v=>"'sha256-"+v[name]+"'"))].join(' ');
+    html = html.replace(tag,'').replace(/<link rel="stylesheet"[^>]+>/g,'')
+      .replace("script-src 'self'", "script-src 'self' '"+integrity(gate)+"' "+hashes(script))
+      .replace("style-src 'self'", "style-src 'self' "+hashes('css/app.css')+' '+hashes('css/studio.css'))
+      .replace('</body>',()=>'<script>'+gate+'</script></body>');
     fs.writeFileSync(path.join(OUT, page), html);
   }
+  const pins = Object.fromEntries(['./','index.html','studio.html','app.js','studio.js','css/app.css','css/studio.css','js/bootwatch.js','manifest.webmanifest','assets/icon.svg']
+    .map(f => [f, integrity(fs.readFileSync(path.join(OUT,f==='./'?'index.html':f)))]));
+  const worker = path.join(OUT,'sw.js');
+  fs.writeFileSync(worker,fs.readFileSync(worker,'utf8').replace('drop-the-beat-files-v8',gen)
+    .replace('const pinned = null;', 'const pinned = '+JSON.stringify(pins)+';'));
   fs.writeFileSync(path.join(OUT, 'START HERE.txt'), [
     'Drop the Beat (with the Studio)',
     '',
