@@ -120,7 +120,7 @@ export function machineView(main) {
   const current = () => (saved ? getCreation(app.ws, saved.id) : (getCreation(app.ws, pendingStarter.id) || pendingStarter));
   let adoptedId = saved ? saved.id : null;
   const tip = !saved && !tipDismissed && !quickStartSeen(app.ws) ? h('div', { class: 'note tip', 'data-tip': '', role: 'note' },
-    h('p', null, h('strong', null, 'DJ Penny’s quick start: '), '1) Tap a pad to hear it. 2) Tap squares in the grid to build your loop. 3) Press Play (or the Space bar) to hear it repeat. Your first change adds the beat to your library.'),
+    h('p', null, h('strong', null, 'DJ Penny’s quick start: '), '1) Tap a pad. 2) Tap squares to build a loop. 3) Press Play. Your first change adds the beat to your library.'),
     // a brand-new player (no lesson steps done) gets one clear first lesson
     totalDone(app.ws) === 0 ? h('p', { class: 'small' }, h('a', { class: 'btn small', href: '#/lesson/block/start', 'data-action': 'tip-block-party' }, 'New here? Start Block Party')) : null,
     button('Got it', () => {
@@ -538,16 +538,30 @@ export function machineView(main) {
       nameLine,
       saveLine,
       grid));
+  // The page order is the order on screen, so Tab and a screen reader follow the eye (0.2.9).
   main.append(h('article', { class: 'machine' },
     head,
     tip,
-    stageEl,
-    crowdBox,
     unit,
+    crowdBox,
+    stageEl,
     todayBox,
     challengeBox,
     skinBox,
     links(() => adoptedId)));
+  if (tip) {
+    // On a phone held sideways the machine fills the short screen, so there the hint follows it, in the page as well.
+    const short = matchMedia('(max-height: 480px) and (orientation: landscape)');
+    const placeTip = () => {
+      if (!tip.isConnected) return;
+      const held = tip.contains(document.activeElement) ? document.activeElement : null; // moving an element drops the focus
+      if (short.matches) unit.after(tip); else unit.before(tip);
+      if (held) held.focus({ preventScroll: true });
+    };
+    placeTip();
+    short.addEventListener('change', placeTip);
+    track(() => short.removeEventListener('change', placeTip));
+  }
   refresh();
   renderTransport();
 }

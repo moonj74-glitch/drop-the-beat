@@ -1,4 +1,6 @@
-# Drop the Beat — local test build (0.2.8-test)
+# Drop the Beat — local test build (0.2.9-test)
+
+**0.2.9-test (December 28, 2026, Claude, Opus 5.6, claude-opus-5-6).** Perplexity's review of 0.2.8 (PRG-PX-20261228-06): the keyboard went to the crowd panel before the machine and jumped back, because 0.2.8 had moved the machine for the eye only. The page itself now has the order on screen, the first-time hint included. The Pads heading is there again for a screen reader on a sideways phone. The hint is shorter, so on an upright phone Play is in view on a first visit too. Beats, saves and sounds are as before. Test: `tests/browser/first-screen.test.mjs`.
 
 **0.2.8-test (December 28, 2026, Claude, Opus 5.6, claude-opus-5-6).** Vibe's beginner run (VCC-GAME-08) and the PC seat found that a sideways phone and a computer showed the party picture but no pads and no Play. The machine now comes first on every screen size; a phone held sideways gets one header row with the Menu button. On an upright phone a line says that one sound shows at a time. Layout only: beats, saves and sounds are as before. Test: `tests/browser/first-screen.test.mjs`.
 

@@ -427,6 +427,7 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
 .block.card h3::first-letter { text-transform: uppercase; }
 .note.tip { border-left-color: var(--accent); display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; justify-content: space-between; }
 .note.tip p { margin: 0; flex: 1 1 280px; }
+.note.tip p.small { flex: 0 1 auto; }
 .level-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .4rem; }
 .level-tabs .chip.locked { opacity: .6; }
 .challenge-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0; }
@@ -590,10 +591,8 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
 .help .help-sec h2 { font-size: 1.1rem; margin: .5rem 0 .2rem; }
 
 /* ---- the machine comes before the party picture and the crowd panel, on every screen size ----
-   (0.2.8: only narrow phones had this order; a sideways phone and a computer showed no pads and no Play) */
+   (0.2.8 did this with "order", which moved it for the eye only; since 0.2.9 the page itself has this order) */
 .machine { display: flex; flex-direction: column; }
-  .machine > .machine-head { order: 0; } .machine > .tip { order: 1; } .machine > .hw-unit { order: 2; }
-  .machine > .crowd { order: 3; } .machine > .stage { order: 4; } .machine > .challenge { order: 5; } .machine > .skins { order: 6; } .machine > .machine-links { order: 7; }
 
 /* ---- phones: one compact header row; the game comes first ---- */
 .nav-toggle { display: none; }
@@ -626,8 +625,10 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
   .machine-head { margin: 0 0 .2rem; }
   .machine-head h1 { font-size: 1.15rem; margin: 0; }
   .machine-head .penny-portrait, .machine-head .mentor-name, .machine-head .lede { display: none; }
-  .machine > .hw-unit { order: 1; padding: .5rem .6rem; } .machine > .tip { order: 2; }
-  .machine .hw-plate, .machine-pads .hw-label { display: none; }
+  .machine > .hw-unit { padding: .5rem .6rem; }
+  .machine .hw-plate { display: none; }
+  /* the heading gives its room to the pads, and a screen reader still finds it */
+  .machine-pads .hw-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .hw-unit .pads { grid-template-columns: repeat(6, minmax(var(--tap), 1fr)); gap: .4rem; padding: 7px; margin-top: .3rem; }
   .hw-unit .pad { min-height: 58px; font-size: .85rem; }
   .machine-pads .pad-status { margin: 0; min-height: 1.1rem; line-height: 1.1rem; }
