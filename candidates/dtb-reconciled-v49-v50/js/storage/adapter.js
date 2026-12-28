@@ -26,7 +26,14 @@ export function localStorageAdapter(ls) {
 export function openBrowserStorage() {
   const ls = globalThis.localStorage;
   const probe = '__drop-the-beat.probe';
-  ls.setItem(probe, '1');
+  try {
+    ls.setItem(probe, '1');
+  } catch (error) {
+    if (error?.name !== 'QuotaExceededError') throw error;
+    // Readable but full: load the existing save and let Store report quota on writes.
+    ls.getItem(probe);
+    return localStorageAdapter(ls);
+  }
   ls.removeItem(probe);
   return localStorageAdapter(ls);
 }
