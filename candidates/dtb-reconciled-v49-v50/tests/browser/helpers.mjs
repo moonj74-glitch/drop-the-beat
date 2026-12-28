@@ -1,5 +1,7 @@
 // Shared browser-test helpers: local server (root + subpath) and Chromium via Playwright.
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { createServer } from '../../tools/serve.mjs';
 
 const require = createRequire(import.meta.url);
@@ -13,7 +15,9 @@ export async function startServer() {
 }
 
 export async function launch() {
-  return chromium.launch();
+  // Chromium cancels even a plain text download if the destination contains "..".
+  const temp = resolve(tmpdir());
+  return chromium.launch({ env: { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp } });
 }
 
 export function watch(page) {
