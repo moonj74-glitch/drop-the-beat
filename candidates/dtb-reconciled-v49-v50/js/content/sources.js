@@ -70,7 +70,7 @@ export const CLAIMS = Object.freeze({
   },
   H1: {
     kind: 'fact',
-    text: 'Clave is a key rhythm pattern in Afro-Cuban music. Son clave and rumba clave differ by one stroke: in rumba clave, the last stroke of the three-side comes one pulse later.',
+    text: 'Clave is a key rhythm pattern in Afro-Cuban music. Son clave and rumba clave differ by one stroke: in rumba clave, the last stroke of the three-side comes one eighth note later (counted across two bars).',
     status: 'search-checked',
     sources: [
       { title: 'The Clave', publisher: 'Berklee PULSE', url: 'https://pulse.berklee.edu/?id=4&lesson=14' },

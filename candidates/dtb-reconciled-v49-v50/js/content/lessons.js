@@ -391,7 +391,7 @@ def('junction/sync', {
   title: 'Syncopation and clave',
   stop: { id: 'havana', phase: 'build' },
   blocks: [
-    { id: 't1', type: 'text', text: 'Syncopation puts accents between the main beats instead of on them. It creates a pull that makes you want to move.' },
+    { id: 't1', type: 'text', text: 'Syncopation puts accents where you do not expect them: between the main beats, or on the weak ones. It creates a pull that makes you want to move.' },
     { id: 'q1', type: 'quiz', prompt: 'Which clap pattern is syncopated?', options: [
       { id: 'a', label: 'Example A', demo: ex('sync/on', { tempo: 100, lanes: { kick: Q, clap: Q } }) },
       { id: 'b', label: 'Example B', demo: ex('sync/off', { tempo: 100, lanes: { kick: Q, clap: [4, 7, 11, 14] } }) },
@@ -444,11 +444,11 @@ def('studio/timbre', {
   blocks: [
     { id: 'mentor', type: 'mentor', mentor: 'knobs', text: 'BEEP. I am Knobs, a fictional studio robot. Today: the color of sound.' },
     { id: 't1', type: 'text', text: 'Timbre (say “TAM-ber”) is the colour of a sound — why two instruments sound different playing the same note. Same melody, three sounds:' },
-    { id: 'q1', type: 'quiz', prompt: 'Which one is the softest, roundest sound?', options: [
+    { id: 'q1', type: 'quiz', prompt: 'Which one is the roundest, least bright sound?', options: [
       { id: 'a', label: 'Sound A', demo: ex('timbre/lead', { tempo: 100, melody: timbreMelody, sounds: { melody: 'dtb.lead.v1' } }) },
       { id: 'b', label: 'Sound B', demo: ex('timbre/square', { tempo: 100, melody: timbreMelody, sounds: { melody: 'dtb.square.v1' } }) },
       { id: 'c', label: 'Sound C', demo: ex('timbre/pluck', { tempo: 100, melody: timbreMelody, sounds: { melody: 'dtb.pluck.v1' } }) },
-    ], answer: 'a', explain: 'Sound A is a triangle wave: few bright overtones, so it sounds soft. B is a buzzier square wave; C starts bright and quickly darkens, like a pluck.' },
+    ], answer: 'a', explain: 'Sound A is a triangle wave: few bright overtones, so it sounds round. B is a buzzier square wave; C starts bright and quickly darkens, like a pluck.' },
     { id: 'q2', type: 'quiz', prompt: 'Which one starts bright and quickly turns darker, like a plucked string?', options: [{ id: 'a', label: 'Sound A' }, { id: 'b', label: 'Sound B' }, { id: 'c', label: 'Sound C' }], answer: 'c' },
   ],
 });
