@@ -2753,7 +2753,13 @@
   function openBrowserStorage() {
     const ls = globalThis.localStorage;
     const probe = "__drop-the-beat.probe";
-    ls.setItem(probe, "1");
+    try {
+      ls.setItem(probe, "1");
+    } catch (error) {
+      if (error?.name !== "QuotaExceededError") throw error;
+      ls.getItem(probe);
+      return localStorageAdapter(ls);
+    }
     ls.removeItem(probe);
     return localStorageAdapter(ls);
   }
@@ -6980,7 +6986,9 @@
         }
       }
       kids.push(h("p", { class: "small muted" }, "Exports keep every note and let sounds ring out fully. Your device decides where shared or downloaded files end up."));
+      const scopeFocused = box.contains(document.activeElement) && document.activeElement.matches('input[name="exp-scope"]');
       box.replaceChildren(...kids);
+      if (scopeFocused) box.querySelector('input[name="exp-scope"]:checked')?.focus();
     }
     async function run() {
       state.busy = true;

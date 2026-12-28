@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-R1RRUy8RxwqB1TqVXcSTuse1tRF7XMk5zErqsGOzSeM=' 'sha256-ggo4p6VDUUDL1WzcNWCjrJU0zOAwepyHllnh3fGhY78=' 'sha256-4SeqiiVqqqlxF2IWaSueaTH/joLhsn0sFlUv/fALxEc='; style-src 'self' 'sha256-1vaPG5VakNwEKUxpP7nitQHW9JvTfNg71m+bQId1M/4=' 'sha256-OvajCB9GnL6bbrSZVX5WaxU/jZhyOEM12TPZNLtbMfE=' 'sha256-LWBLFxDit8cK4YH0HUtqbsAPjQk5hgu+nW9ofjz+G4g='; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#14111f"><!-- review V11 (Vibe): matches manifest.webmanifest -->
@@ -11,15 +11,90 @@
   <title>The Studio — Drop the Beat</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/app.css">
-  <link rel="stylesheet" href="css/studio.css">
+  
+  
   <script src="js/bootwatch.js" defer></script>
-  <script src="studio.js" defer></script>
+  
 </head>
 <body>
   <div id="app">
     <p class="boot">Loading the Studio…</p>
     <noscript><p class="boot">The Studio needs JavaScript to run.</p></noscript>
   </div>
-</body>
+<script>// Inlined by the builder and allowed by its exact CSP hash. Never request a
+// replacement bundle through v7: its network-first worker would cache it alone.
+(async () => {
+  const studio = document.documentElement.dataset.module === 'studio';
+  const names = ['css/app.css', ...(studio ? ['css/studio.css'] : []), studio ? 'studio.js' : 'app.js'];
+  const sw = navigator.serviceWorker;
+  const controlled = location.protocol !== 'file:' && sw?.controller;
+  const fail = () => {
+    document.querySelector('.boot').textContent =
+      'The complete game is not available. Close all game and Studio tabs, reconnect and reopen. Saved music has not been changed.';
+  };
+  try {
+    let old;
+    if (controlled) {
+      const channel = new MessageChannel();
+      const generation = await new Promise(resolve => {
+        const timer = setTimeout(() => resolve(null), 900);
+        channel.port1.onmessage = event => { clearTimeout(timer); resolve(event.data); };
+        controlled.postMessage('dtb-generation', [channel.port2]);
+      });
+      channel.port1.close();
+      if (!generation) {
+        const legacy = (await caches.keys()).filter(k => /^drop-the-beat-files-v[78]$/.test(k));
+        if (legacy.length !== 1) return fail();
+        old = legacy[0];
+      } else if (generation !== 'drop-the-beat-pair-2fe6ad49a69a49d8e365') return fail();
+      sw.register('sw.js').catch(() => {});
+    }
+    const cache = old ? await caches.open(old) : null;
+    const legacy = old && {"7":{"app.js":"lN8/nLQ98mUxTUWft8M8T7yJtXB1ZiOB76QIPVIBl9s=","studio.js":"ggo4p6VDUUDL1WzcNWCjrJU0zOAwepyHllnh3fGhY78=","css/app.css":"1vaPG5VakNwEKUxpP7nitQHW9JvTfNg71m+bQId1M/4=","css/studio.css":"LWBLFxDit8cK4YH0HUtqbsAPjQk5hgu+nW9ofjz+G4g="},"8":{"app.js":"nO/Vr1tnPWOzHwBE/YANFR7Pxdsg8OUBISpdMhGFbK0=","studio.js":"4SeqiiVqqqlxF2IWaSueaTH/joLhsn0sFlUv/fALxEc=","css/app.css":"OvajCB9GnL6bbrSZVX5WaxU/jZhyOEM12TPZNLtbMfE=","css/studio.css":"LWBLFxDit8cK4YH0HUtqbsAPjQk5hgu+nW9ofjz+G4g="}}[old.slice(-1)];
+    // A late v7/v8 keep message can re-fetch the new Studio while Game is
+    // opening. Validate both halves before running either. Only undo known
+    // release deltas; a second hash check pins every byte of the restored file.
+    const content = {};
+    if (old) {
+      const digest = async text => btoa(String.fromCharCode(...new Uint8Array(
+        await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))));
+      const repairs = {"7:nO/Vr1tnPWOzHwBE/YANFR7Pxdsg8OUBISpdMhGFbK0=":[[7904,1,"        if (held) held.focus({ preventScroll: true });"],[5857,16],[15,1,"      APP_VERSION = \"0.2.9-test\";"]],"7:4SeqiiVqqqlxF2IWaSueaTH/joLhsn0sFlUv/fALxEc=":[[6309,16],[15,1,"      APP_VERSION = \"0.2.9-test\";"]],"7:OvajCB9GnL6bbrSZVX5WaxU/jZhyOEM12TPZNLtbMfE=":[[619,3,"  .status-wrap { order: 2; margin-left: auto; width: auto; }","  .nav-toggle { display: inline-flex; order: 3; min-height: var(--tap); padding: .3rem .8rem; }","  .main-nav { order: 4; flex: 1 1 100%; display: none; }"],[613,0,"  .nav-toggle { order: 1; }"],[605,2,"  .nav-toggle { display: inline-flex; order: 3; min-height: var(--tap); padding: .3rem .8rem; }","  .main-nav { order: 4; flex: 1 1 100%; display: none; }"],[603,1,"  .status-wrap { order: 2; margin-left: auto; width: auto; }"],[562,2,"  .lane-tools { grid-column: 1 / -1; grid-row: 2; margin-top: .4rem; }"],[226,1,"  .lanes[data-compact=\"yes\"] .lane:not(.selected) { display: none; }"]],"7:SjJurJj0KpAOGU6UZovO6kR6fZycCd7J76Ch2UW83Q4=":[[7910,1,"        if (held) held.focus({ preventScroll: true });"],[5863,16],[2755,7,"    ls.setItem(probe, \"1\");"],[15,1,"      APP_VERSION = \"0.2.9-test\";"]],"7:VNChFBBjPrGU4Z30SwrxGHWj36+LPciOW0zz9aSB8Ys=":[[6315,16],[2590,7,"    ls.setItem(probe, \"1\");"],[15,1,"      APP_VERSION = \"0.2.9-test\";"]],"8:SjJurJj0KpAOGU6UZovO6kR6fZycCd7J76Ch2UW83Q4=":[[2755,7,"    ls.setItem(probe, \"1\");"]],"8:VNChFBBjPrGU4Z30SwrxGHWj36+LPciOW0zz9aSB8Ys=":[[2590,7,"    ls.setItem(probe, \"1\");"]],"7:p/zOIaSJdpBwXsV0/lnh5Y3qV9wPlICAebKt/9lOaUE=":[[623,3,"  .status-wrap { order: 2; margin-left: auto; width: auto; }","  .nav-toggle { display: inline-flex; order: 3; min-height: var(--tap); padding: .3rem .8rem; }","  .main-nav { order: 4; flex: 1 1 100%; display: none; }"],[617,0,"  .nav-toggle { order: 1; }"],[609,2,"  .nav-toggle { display: inline-flex; order: 3; min-height: var(--tap); padding: .3rem .8rem; }","  .main-nav { order: 4; flex: 1 1 100%; display: none; }"],[607,1,"  .status-wrap { order: 2; margin-left: auto; width: auto; }"],[566,2,"  .lane-tools { grid-column: 1 / -1; grid-row: 2; margin-top: .4rem; }"],[556,4],[226,1,"  .lanes[data-compact=\"yes\"] .lane:not(.selected) { display: none; }"]],"8:p/zOIaSJdpBwXsV0/lnh5Y3qV9wPlICAebKt/9lOaUE=":[[556,4]],"7:Npo8ZrP/7qopTxdJKwJtpUL9Y+gidSzS+ADkyOdIuYc=":[[7906,1,"        if (held) held.focus({ preventScroll: true });"],[6984,1],[6982,1],[5857,16],[15,1,"      APP_VERSION = \"0.2.9-test\";"]],"7:l4m/l/mrKLYqYoOu7+nIpwqmnlja/0XxQUML1m+GUIc=":[[6989,1],[6987,1],[6309,16],[15,1,"      APP_VERSION = \"0.2.9-test\";"]],"8:Npo8ZrP/7qopTxdJKwJtpUL9Y+gidSzS+ADkyOdIuYc=":[[6984,1],[6982,1]],"8:l4m/l/mrKLYqYoOu7+nIpwqmnlja/0XxQUML1m+GUIc=":[[6989,1],[6987,1]],"7:wdX5N3ciyBrw1xHSDXc9lBfpQgtCKVXj4X/Fu05AXPM=":[[7912,1,"        if (held) held.focus({ preventScroll: true });"],[6990,1],[6988,1],[5863,16],[2755,7,"    ls.setItem(probe, \"1\");"],[15,1,"      APP_VERSION = \"0.2.9-test\";"]],"7:YvWrquMKOsoFMycw5IaR1NUD4zgQ03u8g//vTlmCQMQ=":[[6995,1],[6993,1],[6315,16],[2590,7,"    ls.setItem(probe, \"1\");"],[15,1,"      APP_VERSION = \"0.2.9-test\";"]],"8:wdX5N3ciyBrw1xHSDXc9lBfpQgtCKVXj4X/Fu05AXPM=":[[6990,1],[6988,1],[2755,7,"    ls.setItem(probe, \"1\");"]],"8:YvWrquMKOsoFMycw5IaR1NUD4zgQ03u8g//vTlmCQMQ=":[[6995,1],[6993,1],[2590,7,"    ls.setItem(probe, \"1\");"]]};
+      await Promise.all(Object.entries(legacy).map(async ([name,expected])=>{
+        const response = await cache.match(name);
+        if (!response) throw Error('missing legacy file');
+        let text = await response.text();
+        const actual = await digest(text);
+        if (actual !== expected) {
+          const edits = repairs[old.slice(-1)+':'+actual];
+          if (!edits) throw Error('unrecognized legacy file');
+          const lines = text.split('\n');
+          for (const edit of edits) lines.splice(...edit);
+          text = lines.join('\n');
+          if (await digest(text) !== expected) throw Error('legacy mismatch');
+          await cache.put(name,new Response(text,{headers:{'Content-Type':name.endsWith('.js')?'application/javascript':'text/css'}}));
+        }
+        content[name] = text;
+      }));
+    }
+    for (const name of names) {
+      const js = name.endsWith('.js');
+      if (old) {
+        // Only the exact live files are permitted inline by the CSP.
+        const node = document.createElement(js ? 'script' : 'style');
+        node.textContent = content[name];
+        document.head.append(node);
+      } else {
+        await new Promise((resolve, reject) => {
+          const node = document.createElement(js ? 'script' : 'link');
+          if (js) node.src = name;
+          else { node.rel = 'stylesheet'; node.href = name; }
+          node.onload = resolve;
+          node.onerror = reject;
+          document.head.append(node);
+        });
+      }
+    }
+  } catch { fail(); }
+})();
+</script></body>
 </html>
