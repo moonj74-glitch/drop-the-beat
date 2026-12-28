@@ -13,7 +13,7 @@
   var APP_VERSION, SCHEMA_VERSION, FORMAT_WORKSPACE, FORMAT_CODE, STORAGE_KEYS, LEGACY_KEY_PREFIX, PPQ, SIXTEENTH, EIGHTH, CEILING, TRACK_IDS, DRUM_TRACKS, PITCHED_TRACKS, MONO_TRACKS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, SAVE;
   var init_constants = __esm({
     "js/core/constants.js"() {
-      APP_VERSION = "0.2.10-test";
+      APP_VERSION = "0.2.11-test";
       SCHEMA_VERSION = 1;
       FORMAT_WORKSPACE = "drop-the-beat.workspace";
       FORMAT_CODE = "drop-the-beat.code";
@@ -2753,8 +2753,12 @@
   function openBrowserStorage() {
     const ls = globalThis.localStorage;
     const probe = "__drop-the-beat.probe";
-    ls.setItem(probe, "1");
-    ls.removeItem(probe);
+    try {
+      ls.setItem(probe, "1");
+      ls.removeItem(probe);
+    } catch (e) {
+      if (ls.getItem(STORAGE_KEYS.primary) === null && ls.getItem(STORAGE_KEYS.backup) === null) throw e;
+    }
     return localStorageAdapter(ls);
   }
   function legacyKeysPresent(ls = globalThis.localStorage) {

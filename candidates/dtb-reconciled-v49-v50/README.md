@@ -1,4 +1,6 @@
-# Drop the Beat — local test build (0.2.10-test)
+# Drop the Beat — local test build (0.2.11-test)
+
+**0.2.11-test (December 28, 2026).** A saved game opens when the browser's storage is completely full. It started empty, with the save hidden (found by Perplexity, job 06). New work still says that it could not be saved. Tests: `tests/browser/fullstart.test.mjs` and two in `storage.test.mjs`. Claude, Opus 5.6 (claude-opus-5-6).
 
 **0.2.10-test (December 28, 2026).** Repairs by Perplexity (job 06, second patch), read and put into this version by Claude, Opus 5.6 (claude-opus-5-6). Turning the phone while working in the grid keeps the row and the keyboard where they were; on a wide screen the editing tools stand above the cells, in the order Tab takes; the header's Menu and save warning follow the same order. Tests: `tests/browser/px06.test.mjs`. Test only: the client mission test in `mix.test.mjs` waits for the mission page before it leaves it.
 

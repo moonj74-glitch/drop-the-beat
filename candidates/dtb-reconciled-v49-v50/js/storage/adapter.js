@@ -1,5 +1,5 @@
 // Storage adapters. Tests inject failing / misbehaving adapters through the same interface.
-import { LEGACY_KEY_PREFIX } from '../core/constants.js';
+import { LEGACY_KEY_PREFIX, STORAGE_KEYS } from '../core/constants.js';
 
 function guardKey(key) {
   if (typeof key !== 'string' || key.startsWith(LEGACY_KEY_PREFIX)) {
@@ -26,8 +26,13 @@ export function localStorageAdapter(ls) {
 export function openBrowserStorage() {
   const ls = globalThis.localStorage;
   const probe = '__drop-the-beat.probe';
-  ls.setItem(probe, '1');
-  ls.removeItem(probe);
+  try {
+    ls.setItem(probe, '1');
+    ls.removeItem(probe);
+  } catch (e) {
+    // Full is not the same as blocked: a save that is already here still opens. New saves then fail with their own message.
+    if (ls.getItem(STORAGE_KEYS.primary) === null && ls.getItem(STORAGE_KEYS.backup) === null) throw e;
+  }
   return localStorageAdapter(ls);
 }
 

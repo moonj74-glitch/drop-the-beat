@@ -416,3 +416,20 @@ test('app: Retry during UNKNOWN keeps the recovery state; edits during recovery 
   assert.equal(isDirty(), false);
   assert.equal(parseStored(base.get(K.primary)).ws.creations.length, 3);
 });
+
+test('adapter: full storage is not blocked storage; the save in it still opens (0.2.11)', async () => {
+  const { openBrowserStorage } = await import('../../js/storage/adapter.js');
+  const m = new Map();
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const full = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem() { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); }, removeItem: (k) => m.delete(k) };
+  Object.defineProperty(globalThis, 'localStorage', { value: full, configurable: true });
+  try {
+    assert.throws(openBrowserStorage, /full/, 'with nothing stored, the game says it cannot save');
+    m.set(K.primary, 'a save');
+    const a = openBrowserStorage();
+    assert.equal(a.get(K.primary), 'a save');
+    assert.throws(() => a.set(K.primary, 'more'), /full/, 'a new save still fails openly');
+    m.clear(); m.set(K.backup, 'only the backup');
+    assert.equal(openBrowserStorage().get(K.backup), 'only the backup');
+  } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; }
+});

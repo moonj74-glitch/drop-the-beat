@@ -1,5 +1,5 @@
 {
-  "version": "0.2.10-test",
+  "version": "0.2.11-test",
   "source": {
     "audio/engine.js": "f22e8eda63a5a6bcdad308c0b85bbd1d39f03e5e858f3769a78ae1f570c5df9f",
     "audio/graph.js": "3478c85949e5b1470658aa144caf03faea51127c2f61e9cb69c8ba127ad65c89",
@@ -19,7 +19,7 @@
     "core/checks.js": "d26b61c6b46e7efd36937245000a9369dda85ae9fc8262a6977eed3c01a3ff02",
     "core/codes.js": "394aa1c3ec99f02bdb1e99d80897e86829badc4e5bd6d2a7a0f1bc34552cda69",
     "core/completion.js": "2a3871026ea8ee94c1bd1200f6db4904a6ff06b350d6aa62a8b01f2df0a0dbf3",
-    "core/constants.js": "bf30a82e5321a10d74d0ad9dd78fcb87102c796f81611c8f65ca2244957dbae6",
+    "core/constants.js": "b29e5b3496fc788712f5aa9309cb2e48d5ad5446458f2180b77698b8572ca072",
     "core/dub.js": "bffc7861342080fd87d37d07e7cdf035fffddd33fb21b21bf862e509dd561685",
     "core/gates.js": "14a5968a4506246d48dd28b45447fc525c112d9831b7d3d8d8ec74e4ced6dd53",
     "core/gold.js": "8958b987be58c9458f0cfb0e591aa79b7448433add42444f310c7f29e8667243",
@@ -43,7 +43,7 @@
     "core/vibe.js": "ed7a7de23681a378f0abef5e3ae5f581742b2bbb4cacd8934ebcb712d5a37ea9",
     "core/workspace.js": "8a2c61bb5b460e2b05d07d22cc174f0eafbdb60917d55acc3fc018fead8700e8",
     "main.js": "98467b50ea3bea969bb6952ac2064472f7f2f0d18edb53c177d3ba5e30f0289b",
-    "storage/adapter.js": "397d1c43aae4fcb31d8597cb6f9079bb6cad614dfd1fd965b19ae4592f1f5adb",
+    "storage/adapter.js": "eeebff543e3ebf788703c2ddcbafc1f1f838682cc1b55b545a5e8a0ca5fd3ad4",
     "storage/lock.js": "60277a79476e64d09fb706659c1d4330792aa8f610e87eec89daf8a9482debf2",
     "storage/store.js": "cd96f329c05b4c50ad9f4a4109a8e3d026b8f5eeb6d1b3c361886f6d3800ad53",
     "studio/ears.js": "398cfb394d1a621b00911949beb63f3ea24a57949a04fae4dbd7a5be49de7c70",
@@ -105,7 +105,7 @@
   "files": {
     "LICENSES.md": "ad879fa3c14b55ee7e323ae3be129ff9cdff69ede1654689fa634b7d15f45ab4",
     "START HERE.txt": "f157ec4041058a0f5724d895015354c4830000d3f7faea21b6484b967c94a7e2",
-    "app.js": "9cefd5af5b673d63b31f0044fd800d151ecfc5db20f0e501212a5d3211856cad",
+    "app.js": "63cfcb6c4c4e55f332c9927feb82b2494dfc116ba57571665d38a42b06158a7c",
     "assets/icon.svg": "a6cafd222d8807599906dcbcb60a063daf1b4a2ed7586266d07b461d1d593a30",
     "css/app.css": "3af6a3081f469cbe9b6eb499557e566b153f8d9872384335d933d934bb5b31f1",
     "css/studio.css": "2d604b1710e2b7c70ae181f41d4b6a6ec00f8d0939860bbe9d6f687e3cfe1b88",
@@ -113,7 +113,7 @@
     "js/bootwatch.js": "2778e39ce29a0f42c93da2f82111610658301e2de89e9fb566103b35ffd6f66b",
     "manifest.webmanifest": "6e561ce89338bf1a37f4cd837c7ac2241777c0279c8186086f4419d5acfe89bb",
     "studio.html": "262b6de0fe5ef5ff7566e5c3e549c241a1b6cceeba7d89feecce7aab70171936",
-    "studio.js": "e127aa8a256aaaa971176216692b9e6931ff8e82e1b27d2c16552ffdf00bc447",
-    "sw.js": "eab2b8e885d2868d7934a915150e2525768c19450d14859f8887f823e9fa7d65"
+    "studio.js": "74e65987428235c72a896e4005f394214fd69ab228e4cfb7dd12fdd7bf804097",
+    "sw.js": "91fc98f95a884df63e64a5f8424ddc00ee901ae8fafbf3c0173c338743400fc9"
   }
 }
