@@ -224,7 +224,7 @@ fieldset.quiz { margin: 0; }
 .part-hint { display: none; margin: .3rem 0 0; }
 @media (max-width: 760px) {
   .part-hint { display: block; }
-  .lanes[data-compact="yes"] .lane:not(.selected) { display: none; }
+  .lanes[data-compact="yes"] .lane:not(.selected):not(:focus-within) { display: none; }
   .cells { grid-template-columns: repeat(var(--cols-mid, 8), minmax(var(--tap), 1fr)); }
   main { padding-left: .75rem; padding-right: .75rem; }
   .app-header { gap: .3rem .6rem; }
@@ -560,7 +560,8 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
   .lane-head { display: contents; }
   .lane-name { grid-column: 1; grid-row: 1; min-width: 0; }
   .lane .cells { grid-column: 2; grid-row: 1; margin-top: 0; }
-  .lane-tools { grid-column: 1 / -1; grid-row: 2; margin-top: .4rem; }
+  .lane-tools { grid-column: 1 / -1; grid-row: 1; margin-bottom: .4rem; }
+  .lane:has(.lane-tools) :is(.lane-name, .cells) { grid-row: 2; }
 }
 @media (max-width: 760px) {
   .hw-transport .hw-fader { flex: 1 1 100%; }
@@ -600,26 +601,25 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
   .app-header { gap: .4rem .5rem; padding: calc(.35rem + var(--safe-t)) .75rem .35rem; }
   .brand { font-size: 1rem; }
   .brand svg { width: 24px; height: 24px; }
-  .status-wrap { order: 2; margin-left: auto; width: auto; }
+  .status-wrap { margin-left: auto; width: auto; }
   .save-status { font-size: .78rem; padding: .25rem .55rem; }
-  .nav-toggle { display: inline-flex; order: 3; min-height: var(--tap); padding: .3rem .8rem; }
-  .main-nav { order: 4; flex: 1 1 100%; display: none; }
+  .nav-toggle { display: inline-flex; min-height: var(--tap); padding: .3rem .8rem; }
+  .main-nav { flex: 1 1 100%; display: none; }
   .app-header.nav-open .main-nav { display: flex; }
   /* review C7 (Z.ai): the header already shows "Saved on this device"; keep only warnings here */
   [data-machine-save]:not([data-state="warn"]) { display: none; }
 }
 @media (max-width: 430px) {
   .brand > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .nav-toggle { order: 1; }
   .machine-head h1 { font-size: 1.5rem; }
 }
 
 /* ---- a phone held sideways: a short screen. One header row with the Menu button, and the pads and Play in view ---- */
 @media (max-height: 480px) and (orientation: landscape) {
   .app-header { gap: .3rem .5rem; padding-top: calc(.2rem + var(--safe-t)); padding-bottom: .2rem; flex-wrap: wrap; }
-  .status-wrap { order: 2; margin-left: auto; width: auto; }
-  .nav-toggle { display: inline-flex; order: 3; min-height: var(--tap); padding: .3rem .8rem; }
-  .main-nav { order: 4; flex: 1 1 100%; display: none; }
+  .status-wrap { margin-left: auto; width: auto; }
+  .nav-toggle { display: inline-flex; min-height: var(--tap); padding: .3rem .8rem; }
+  .main-nav { flex: 1 1 100%; display: none; }
   .app-header.nav-open .main-nav { display: flex; }
   main { padding-top: .3rem; }
   .machine-head { margin: 0 0 .2rem; }

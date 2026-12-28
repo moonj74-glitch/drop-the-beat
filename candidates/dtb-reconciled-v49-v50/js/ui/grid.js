@@ -51,6 +51,24 @@ export function stepGrid(opts) {
     }
   }
 
+  // CSS keeps the focused row alive until the compact layout adopts it.
+  if (opts.lanes.length > 1) {
+    const compact = matchMedia('(max-width: 760px)');
+    const onCompact = () => {
+      const cell = root.querySelector('.lane:not(.selected) .cell:focus');
+      if (!compact.matches || !cell) return;
+      state.part = cell.dataset.track;
+      render();
+      const target = root.querySelector('.cell:focus');
+      if (!target) return;
+      for (const c of target.closest('.lane').querySelectorAll('.cell'))
+        c.tabIndex = c === target ? 0 : -1;
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    compact.addEventListener('change', onCompact);
+    track(() => compact.removeEventListener('change', onCompact));
+  }
+
   function build() {
     const p = pattern();
     const frag = document.createDocumentFragment();

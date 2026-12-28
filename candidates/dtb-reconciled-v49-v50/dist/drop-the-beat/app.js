@@ -5855,6 +5855,22 @@
         if (el) el.focus({ preventScroll: true });
       }
     }
+    if (opts.lanes.length > 1) {
+      const compact = matchMedia("(max-width: 760px)");
+      const onCompact = () => {
+        const cell = root.querySelector(".lane:not(.selected) .cell:focus");
+        if (!compact.matches || !cell) return;
+        state.part = cell.dataset.track;
+        render();
+        const target = root.querySelector(".cell:focus");
+        if (!target) return;
+        for (const c of target.closest(".lane").querySelectorAll(".cell"))
+          c.tabIndex = c === target ? 0 : -1;
+        target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      };
+      compact.addEventListener("change", onCompact);
+      track(() => compact.removeEventListener("change", onCompact));
+    }
     function build() {
       const p = pattern();
       const frag = document.createDocumentFragment();
@@ -7886,7 +7902,7 @@
         const held = tip.contains(document.activeElement) ? document.activeElement : null;
         if (short.matches) unit.after(tip);
         else unit.before(tip);
-        if (held) held.focus({ preventScroll: true });
+        if (held) held.focus();
       };
       placeTip();
       short.addEventListener("change", placeTip);

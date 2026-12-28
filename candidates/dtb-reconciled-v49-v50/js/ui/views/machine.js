@@ -556,7 +556,7 @@ export function machineView(main) {
       if (!tip.isConnected) return;
       const held = tip.contains(document.activeElement) ? document.activeElement : null; // moving an element drops the focus
       if (short.matches) unit.after(tip); else unit.before(tip);
-      if (held) held.focus({ preventScroll: true });
+      if (held) held.focus();
     };
     placeTip();
     short.addEventListener('change', placeTip);
