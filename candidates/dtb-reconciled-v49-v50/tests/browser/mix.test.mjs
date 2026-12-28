@@ -23,6 +23,7 @@ test('client mission: the rough mix fails with numbers, muting is no fix, a real
   const card = await page.locator('[data-mission="wide"]').boundingBox();
   await page.mouse.click(card.x + card.width - 20, card.y + card.height - 15);
   await page.waitForFunction(() => location.hash === '#/mission/wide'); // the whole card is the tap target
+  await page.locator('[data-action="mix-check"]').waitFor(); // the mission page itself: two address changes in one moment draw the next page twice
   await go(page, '#/mission/nope');
   assert.match(await page.locator('.flash').textContent(), /does not exist/);
 

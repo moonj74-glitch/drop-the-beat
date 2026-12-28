@@ -1,4 +1,6 @@
-# Drop the Beat — local test build (0.2.9-test)
+# Drop the Beat — local test build (0.2.10-test)
+
+**0.2.10-test (December 28, 2026).** Repairs by Perplexity (job 06, second patch), read and put into this version by Claude, Opus 5.6 (claude-opus-5-6). Turning the phone while working in the grid keeps the row and the keyboard where they were; on a wide screen the editing tools stand above the cells, in the order Tab takes; the header's Menu and save warning follow the same order. Tests: `tests/browser/px06.test.mjs`. Test only: the client mission test in `mix.test.mjs` waits for the mission page before it leaves it.
 
 **0.2.9-test (December 28, 2026, Claude, Opus 5.6, claude-opus-5-6).** Perplexity's review of 0.2.8 (PRG-PX-20261228-06): the keyboard went to the crowd panel before the machine and jumped back, because 0.2.8 had moved the machine for the eye only. The page itself now has the order on screen, the first-time hint included. The Pads heading is there again for a screen reader on a sideways phone. The hint is shorter, so on an upright phone Play is in view on a first visit too. Beats, saves and sounds are as before. Test: `tests/browser/first-screen.test.mjs`.
 
