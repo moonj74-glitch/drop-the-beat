@@ -51,7 +51,11 @@ export function openExportDialog(getCreation) {
       }
     }
     kids.push(h('p', { class: 'small muted' }, 'Exports keep every note and let sounds ring out fully. Your device decides where shared or downloaded files end up.'));
+    // Arrow keys change a radio and trigger a rebuild. Keep the group operable.
+    const scopeFocused = box.contains(document.activeElement) &&
+      document.activeElement.matches('input[name="exp-scope"]');
     box.replaceChildren(...kids);
+    if (scopeFocused) box.querySelector('input[name="exp-scope"]:checked')?.focus();
   }
 
   async function run() {
