@@ -220,8 +220,10 @@ fieldset.quiz { margin: 0; }
 .cell.vel-medium { opacity: .8; } .cell.vel-soft { opacity: .6; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px var(--warn); } }
 
-/* Phones: one part at a time, steps wrap in rows of 8 */
+/* Phones: one part at a time, steps wrap in rows of 8. The line says where the other sounds are. */
+.part-hint { display: none; margin: .3rem 0 0; }
 @media (max-width: 760px) {
+  .part-hint { display: block; }
   .lanes[data-compact="yes"] .lane:not(.selected) { display: none; }
   .cells { grid-template-columns: repeat(var(--cols-mid, 8), minmax(var(--tap), 1fr)); }
   main { padding-left: .75rem; padding-right: .75rem; }
@@ -587,6 +589,12 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
 .help .help-sec { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .4rem 1rem; margin: .8rem 0; max-width: 70ch; }
 .help .help-sec h2 { font-size: 1.1rem; margin: .5rem 0 .2rem; }
 
+/* ---- the machine comes before the party picture and the crowd panel, on every screen size ----
+   (0.2.8: only narrow phones had this order; a sideways phone and a computer showed no pads and no Play) */
+.machine { display: flex; flex-direction: column; }
+  .machine > .machine-head { order: 0; } .machine > .tip { order: 1; } .machine > .hw-unit { order: 2; }
+  .machine > .crowd { order: 3; } .machine > .stage { order: 4; } .machine > .challenge { order: 5; } .machine > .skins { order: 6; } .machine > .machine-links { order: 7; }
+
 /* ---- phones: one compact header row; the game comes first ---- */
 .nav-toggle { display: none; }
 @media (max-width: 760px) {
@@ -598,9 +606,6 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
   .nav-toggle { display: inline-flex; order: 3; min-height: var(--tap); padding: .3rem .8rem; }
   .main-nav { order: 4; flex: 1 1 100%; display: none; }
   .app-header.nav-open .main-nav { display: flex; }
-  .machine { display: flex; flex-direction: column; }
-  .machine > .machine-head { order: 0; } .machine > .tip { order: 1; } .machine > .hw-unit { order: 2; }
-  .machine > .crowd { order: 3; } .machine > .stage { order: 4; } .machine > .challenge { order: 5; } .machine > .skins { order: 6; } .machine > .machine-links { order: 7; }
   /* review C7 (Z.ai): the header already shows "Saved on this device"; keep only warnings here */
   [data-machine-save]:not([data-state="warn"]) { display: none; }
 }
@@ -608,6 +613,25 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #2a1f4a 0%, transpa
   .brand > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav-toggle { order: 1; }
   .machine-head h1 { font-size: 1.5rem; }
+}
+
+/* ---- a phone held sideways: a short screen. One header row with the Menu button, and the pads and Play in view ---- */
+@media (max-height: 480px) and (orientation: landscape) {
+  .app-header { gap: .3rem .5rem; padding-top: calc(.2rem + var(--safe-t)); padding-bottom: .2rem; flex-wrap: wrap; }
+  .status-wrap { order: 2; margin-left: auto; width: auto; }
+  .nav-toggle { display: inline-flex; order: 3; min-height: var(--tap); padding: .3rem .8rem; }
+  .main-nav { order: 4; flex: 1 1 100%; display: none; }
+  .app-header.nav-open .main-nav { display: flex; }
+  main { padding-top: .3rem; }
+  .machine-head { margin: 0 0 .2rem; }
+  .machine-head h1 { font-size: 1.15rem; margin: 0; }
+  .machine-head .penny-portrait, .machine-head .mentor-name, .machine-head .lede { display: none; }
+  .machine > .hw-unit { order: 1; padding: .5rem .6rem; } .machine > .tip { order: 2; }
+  .machine .hw-plate, .machine-pads .hw-label { display: none; }
+  .hw-unit .pads { grid-template-columns: repeat(6, minmax(var(--tap), 1fr)); gap: .4rem; padding: 7px; margin-top: .3rem; }
+  .hw-unit .pad { min-height: 58px; font-size: .85rem; }
+  .machine-pads .pad-status { margin: 0; min-height: 1.1rem; line-height: 1.1rem; }
+  .hw-transport { margin-top: .2rem; }
 }
 
 /* ---- neighbourhood map on the Learn screen ---- */

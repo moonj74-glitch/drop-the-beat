@@ -13,7 +13,7 @@
   var APP_VERSION, SCHEMA_VERSION, FORMAT_WORKSPACE, FORMAT_CODE, STORAGE_KEYS, LEGACY_KEY_PREFIX, PPQ, SIXTEENTH, EIGHTH, CEILING, TRACK_IDS, DRUM_TRACKS, PITCHED_TRACKS, MONO_TRACKS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, SAVE;
   var init_constants = __esm({
     "js/core/constants.js"() {
-      APP_VERSION = "0.2.7-test";
+      APP_VERSION = "0.2.8-test";
       SCHEMA_VERSION = 1;
       FORMAT_WORKSPACE = "drop-the-beat.workspace";
       FORMAT_CODE = "drop-the-beat.code";
@@ -5874,6 +5874,7 @@
         }, opts.chordLabel && ln.kind === "chord" ? opts.chordLabel : TRACK_LABELS[ln.track]))
       );
       frag.append(picker);
+      if (opts.lanes.length > 1) frag.append(h("p", { class: "small muted part-hint", "data-part-hint": "" }, "You see one sound at a time. Pick another sound above to see its row."));
       if (p.bars > 1 && opts.barSelect !== false) {
         frag.append(h(
           "div",

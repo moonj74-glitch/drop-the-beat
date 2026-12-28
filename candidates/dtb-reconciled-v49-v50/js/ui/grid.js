@@ -61,6 +61,8 @@ export function stepGrid(opts) {
         on: { click: () => { state.part = ln.track; render(); } },
       }, opts.chordLabel && ln.kind === 'chord' ? opts.chordLabel : TRACK_LABELS[ln.track])));
     frag.append(picker);
+    // on a narrow phone only the picked sound's row shows (app.css): say so, or the other rows look missing
+    if (opts.lanes.length > 1) frag.append(h('p', { class: 'small muted part-hint', 'data-part-hint': '' }, 'You see one sound at a time. Pick another sound above to see its row.'));
     if (p.bars > 1 && opts.barSelect !== false) {
       frag.append(h('div', { class: 'bar-tabs', role: 'radiogroup', 'aria-label': 'Bar' },
         Array.from({ length: p.bars }, (_, b) => h('button', {

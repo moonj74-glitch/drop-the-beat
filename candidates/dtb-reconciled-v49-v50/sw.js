@@ -2,7 +2,7 @@
 // files are used (and a copy kept); when the network fails or stalls for 3 seconds, or the server
 // answers with an error of its own (500 and up), cached copies are served.
 // Only the game's own same-origin files are handled. Nothing is sent anywhere.
-const CACHE = 'drop-the-beat-files-v5';
+const CACHE = 'drop-the-beat-files-v6';
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

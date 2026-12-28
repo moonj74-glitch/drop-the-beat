@@ -1,4 +1,6 @@
-# Drop the Beat — local test build (0.2.7-test)
+# Drop the Beat — local test build (0.2.8-test)
+
+**0.2.8-test (December 28, 2026, Claude, Opus 5.6, claude-opus-5-6).** Vibe's beginner run (VCC-GAME-08) and the PC seat found that a sideways phone and a computer showed the party picture but no pads and no Play. The machine now comes first on every screen size; a phone held sideways gets one header row with the Menu button. On an upright phone a line says that one sound shows at a time. Layout only: beats, saves and sounds are as before. Test: `tests/browser/first-screen.test.mjs`.
 
 **0.2.7-test (December 26, 2026, Claude, Opus 5.6, claude-opus-5-6).** The code check of December 26 made 19 findings against an older copy of the source; 7 were already repaired here and the other 12 are repaired in this version. A longer pattern can no longer make a song too long to save; an update on a weak connection never takes over with half a game; "Skip to content" goes to the content; Escape on "Keep which version?" returns to the step; Undo in Groove Match goes back to the layer that lost the hit; the kick lab song follows the slider; the Studio desk's meters show the real level. The save format is unchanged. Tests: `tests/unit/paidcheck.test.mjs`, `tests/browser/paidcheck.test.mjs` (every one fails on 0.2.6). Nothing was listened to and no real phone was used.
 

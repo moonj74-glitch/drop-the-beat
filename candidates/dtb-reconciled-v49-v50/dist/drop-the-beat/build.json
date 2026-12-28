@@ -1,5 +1,5 @@
 {
-  "version": "0.2.7-test",
+  "version": "0.2.8-test",
   "source": {
     "audio/engine.js": "f22e8eda63a5a6bcdad308c0b85bbd1d39f03e5e858f3769a78ae1f570c5df9f",
     "audio/graph.js": "3478c85949e5b1470658aa144caf03faea51127c2f61e9cb69c8ba127ad65c89",
@@ -19,7 +19,7 @@
     "core/checks.js": "d26b61c6b46e7efd36937245000a9369dda85ae9fc8262a6977eed3c01a3ff02",
     "core/codes.js": "394aa1c3ec99f02bdb1e99d80897e86829badc4e5bd6d2a7a0f1bc34552cda69",
     "core/completion.js": "2a3871026ea8ee94c1bd1200f6db4904a6ff06b350d6aa62a8b01f2df0a0dbf3",
-    "core/constants.js": "b9ea34682685295723bd3c4bd3d89191615e7db38a4732f7f3689559058cff5a",
+    "core/constants.js": "39bcab197993f6407dfcb53db49c198962ee6dc05a3e06e60aa71fdf68cb7f99",
     "core/dub.js": "bffc7861342080fd87d37d07e7cdf035fffddd33fb21b21bf862e509dd561685",
     "core/gates.js": "14a5968a4506246d48dd28b45447fc525c112d9831b7d3d8d8ec74e4ced6dd53",
     "core/gold.js": "8958b987be58c9458f0cfb0e591aa79b7448433add42444f310c7f29e8667243",
@@ -73,7 +73,7 @@
     "ui/editor.js": "d338937eead6cbcdf0fb5832efc982c0bf8d392db80d201e107a0339321227d7",
     "ui/exporter.js": "f6729dd4d27c3e4341e8a3ed53e7c1b4062fc520a8e63a2eac43c5a8d4b1d4f7",
     "ui/gold.js": "b8a8e8c350cd5dffc08cf0dac22d73bb7feb3006ccd2565fcbcadd1bac677910",
-    "ui/grid.js": "9c170b95bcb270d5480eeb7b6e1f04c138c15aa441e5ced24ef83bc7be6e5937",
+    "ui/grid.js": "87e20fb54509cc8d3b8c9a41926d9678106396cf73df1f4532d3a46dec81fc95",
     "ui/groove.js": "82e44585458703059dc850d63bf40ab4e14f0c019765ea04392c5cac9b1cb7a2",
     "ui/guard.js": "78bdf6f69aaed5cc7594a014beaecb3a073b3874fb112e66ab68780890ecc86a",
     "ui/leave.js": "532005252fab05d0263fb65786085882abc459ad9bff2f682059571b0ea660d2",
@@ -105,15 +105,15 @@
   "files": {
     "LICENSES.md": "ad879fa3c14b55ee7e323ae3be129ff9cdff69ede1654689fa634b7d15f45ab4",
     "START HERE.txt": "f157ec4041058a0f5724d895015354c4830000d3f7faea21b6484b967c94a7e2",
-    "app.js": "ba13d91a2dd95e337d26e2af4818e420946aed38fc3506700ebb4533d26734f3",
+    "app.js": "08407df23a58298e7e3fa18e413ae1f898c9267bbda71b0bb58af21dfafd1ff0",
     "assets/icon.svg": "a6cafd222d8807599906dcbcb60a063daf1b4a2ed7586266d07b461d1d593a30",
-    "css/app.css": "208b7f837abb16dc13a9d0304c68c95c0bc41cba214d2afcd608881c98f02604",
+    "css/app.css": "779ae14b7b7617de2d4763f63e379ce64b0af66a4feb8012ab9e3c2c3615590a",
     "css/studio.css": "2d604b1710e2b7c70ae181f41d4b6a6ec00f8d0939860bbe9d6f687e3cfe1b88",
     "index.html": "14b269292995ee28e0bcfa0a25d2599ee18b7745e26969d3396e6eb39235376d",
     "js/bootwatch.js": "2778e39ce29a0f42c93da2f82111610658301e2de89e9fb566103b35ffd6f66b",
     "manifest.webmanifest": "6e561ce89338bf1a37f4cd837c7ac2241777c0279c8186086f4419d5acfe89bb",
     "studio.html": "262b6de0fe5ef5ff7566e5c3e549c241a1b6cceeba7d89feecce7aab70171936",
-    "studio.js": "7d1e3771410915eb042dae4c37d14b7cd8c5395304f80c1067a51572f7c7bb44",
-    "sw.js": "6235f68c40a1e99fa2b3b67bf06614f6af4d7ffdce0903e5169290c6857bbe26"
+    "studio.js": "6e0d45276ba1b0834f123979477861927359f3811e29f3f6f07ac576e8e3644f",
+    "sw.js": "be272381f25c12f648d2762932b02d276e9db9d814cb30afaa40b811b95a4b79"
   }
 }
