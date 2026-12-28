@@ -30,6 +30,12 @@ for (const status of [500, 502, 503, 504]) test(`a ${status} opens the saved cop
 test('the server still comes first, and a page it does not have is still said to be missing', async () => {
   assert.deepEqual(await worker(answer(200), KEPT)('index.html'), [200, 'from the server']);
   assert.deepEqual(await worker(answer(404), KEPT)('gone.html'), [404, 'from the server']);
+  const missing = worker(answer(404), KEPT);
+  assert.deepEqual(await missing('index.html'), [200, 'saved game']);
+  assert.deepEqual(await missing('./'), [200, 'saved game']);
+  assert.deepEqual(await missing('studio.html?from=game'), [200, 'saved studio']);
+  assert.deepEqual(await missing('app.js', 'no-cors'), [404, 'from the server']);
+  assert.deepEqual(await worker(answer(404), {})('index.html'), [404, 'from the server']);
 });
 test('no connection opens the saved copy, and fails only when there is none', async () => {
   const off = async () => { throw new TypeError('no connection'); };
