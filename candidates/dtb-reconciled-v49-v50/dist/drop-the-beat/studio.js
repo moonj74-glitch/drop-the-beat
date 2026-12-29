@@ -13,7 +13,7 @@
   var APP_VERSION, SCHEMA_VERSION, FORMAT_WORKSPACE, FORMAT_CODE, STORAGE_KEYS, LEGACY_KEY_PREFIX, PPQ, SIXTEENTH, EIGHTH, CEILING, TRACK_IDS, DRUM_TRACKS, PITCHED_TRACKS, MONO_TRACKS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, SAVE;
   var init_constants = __esm({
     "js/core/constants.js"() {
-      APP_VERSION = "0.2.11-test";
+      APP_VERSION = "0.2.12-test";
       SCHEMA_VERSION = 1;
       FORMAT_WORKSPACE = "drop-the-beat.workspace";
       FORMAT_CODE = "drop-the-beat.code";
@@ -5143,7 +5143,7 @@
     },
     H1: {
       kind: "fact",
-      text: "Clave is a key rhythm pattern in Afro-Cuban music. Son clave and rumba clave differ by one stroke: in rumba clave, the last stroke of the three-side comes one pulse later.",
+      text: "Clave is a key rhythm pattern in Afro-Cuban music. Son clave and rumba clave differ by one stroke: in rumba clave, the last stroke of the three-side comes one eighth note later (counted across two bars).",
       status: "search-checked",
       sources: [
         { title: "The Clave", publisher: "Berklee PULSE", url: "https://pulse.berklee.edu/?id=4&lesson=14" },
@@ -6989,7 +6989,9 @@
         }
       }
       kids.push(h("p", { class: "small muted" }, "Exports keep every note and let sounds ring out fully. Your device decides where shared or downloaded files end up."));
+      const scopeFocused = box.contains(document.activeElement) && document.activeElement.matches('input[name="exp-scope"]');
       box.replaceChildren(...kids);
+      if (scopeFocused) box.querySelector('input[name="exp-scope"]:checked')?.focus();
     }
     async function run() {
       state.busy = true;

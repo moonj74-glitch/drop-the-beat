@@ -13,7 +13,7 @@
   var APP_VERSION, SCHEMA_VERSION, FORMAT_WORKSPACE, FORMAT_CODE, STORAGE_KEYS, LEGACY_KEY_PREFIX, PPQ, SIXTEENTH, EIGHTH, CEILING, TRACK_IDS, DRUM_TRACKS, PITCHED_TRACKS, MONO_TRACKS, TRACK_LABELS, SECTION_ROLES, ROLE_LABELS, SAVE;
   var init_constants = __esm({
     "js/core/constants.js"() {
-      APP_VERSION = "0.2.11-test";
+      APP_VERSION = "0.2.12-test";
       SCHEMA_VERSION = 1;
       FORMAT_WORKSPACE = "drop-the-beat.workspace";
       FORMAT_CODE = "drop-the-beat.code";
@@ -4961,7 +4961,7 @@
     title: "Syncopation and clave",
     stop: { id: "havana", phase: "build" },
     blocks: [
-      { id: "t1", type: "text", text: "Syncopation puts accents between the main beats instead of on them. It creates a pull that makes you want to move." },
+      { id: "t1", type: "text", text: "Syncopation puts accents where you do not expect them: between the main beats, or on the weak ones. It creates a pull that makes you want to move." },
       { id: "q1", type: "quiz", prompt: "Which clap pattern is syncopated?", options: [
         { id: "a", label: "Example A", demo: ex("sync/on", { tempo: 100, lanes: { kick: Q, clap: Q } }) },
         { id: "b", label: "Example B", demo: ex("sync/off", { tempo: 100, lanes: { kick: Q, clap: [4, 7, 11, 14] } }) }
@@ -5034,11 +5034,11 @@
     blocks: [
       { id: "mentor", type: "mentor", mentor: "knobs", text: "BEEP. I am Knobs, a fictional studio robot. Today: the color of sound." },
       { id: "t1", type: "text", text: "Timbre (say \u201CTAM-ber\u201D) is the colour of a sound \u2014 why two instruments sound different playing the same note. Same melody, three sounds:" },
-      { id: "q1", type: "quiz", prompt: "Which one is the softest, roundest sound?", options: [
+      { id: "q1", type: "quiz", prompt: "Which one is the roundest, least bright sound?", options: [
         { id: "a", label: "Sound A", demo: ex("timbre/lead", { tempo: 100, melody: timbreMelody, sounds: { melody: "dtb.lead.v1" } }) },
         { id: "b", label: "Sound B", demo: ex("timbre/square", { tempo: 100, melody: timbreMelody, sounds: { melody: "dtb.square.v1" } }) },
         { id: "c", label: "Sound C", demo: ex("timbre/pluck", { tempo: 100, melody: timbreMelody, sounds: { melody: "dtb.pluck.v1" } }) }
-      ], answer: "a", explain: "Sound A is a triangle wave: few bright overtones, so it sounds soft. B is a buzzier square wave; C starts bright and quickly darkens, like a pluck." },
+      ], answer: "a", explain: "Sound A is a triangle wave: few bright overtones, so it sounds round. B is a buzzier square wave; C starts bright and quickly darkens, like a pluck." },
       { id: "q2", type: "quiz", prompt: "Which one starts bright and quickly turns darker, like a plucked string?", options: [{ id: "a", label: "Sound A" }, { id: "b", label: "Sound B" }, { id: "c", label: "Sound C" }], answer: "c" }
     ]
   });
@@ -6984,7 +6984,9 @@
         }
       }
       kids.push(h("p", { class: "small muted" }, "Exports keep every note and let sounds ring out fully. Your device decides where shared or downloaded files end up."));
+      const scopeFocused = box.contains(document.activeElement) && document.activeElement.matches('input[name="exp-scope"]');
       box.replaceChildren(...kids);
+      if (scopeFocused) box.querySelector('input[name="exp-scope"]:checked')?.focus();
     }
     async function run() {
       state.busy = true;
@@ -9248,7 +9250,7 @@
     },
     H1: {
       kind: "fact",
-      text: "Clave is a key rhythm pattern in Afro-Cuban music. Son clave and rumba clave differ by one stroke: in rumba clave, the last stroke of the three-side comes one pulse later.",
+      text: "Clave is a key rhythm pattern in Afro-Cuban music. Son clave and rumba clave differ by one stroke: in rumba clave, the last stroke of the three-side comes one eighth note later (counted across two bars).",
       status: "search-checked",
       sources: [
         { title: "The Clave", publisher: "Berklee PULSE", url: "https://pulse.berklee.edu/?id=4&lesson=14" },

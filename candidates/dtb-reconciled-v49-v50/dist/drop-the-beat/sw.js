@@ -2,7 +2,7 @@
 // files are used (and a copy kept); when the network fails or stalls for 3 seconds, or the server
 // answers with an error of its own (500 and up), cached copies are served.
 // Only the game's own same-origin files are handled. Nothing is sent anywhere.
-const CACHE = 'drop-the-beat-files-v9';
+const CACHE = 'drop-the-beat-files-v10';
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -66,7 +66,11 @@ self.addEventListener('fetch', (e) => {
     const late = new Promise((r) => { timer = setTimeout(r, NET_WAIT_MS, LATE); });
     try {
       const first = await Promise.race([net, late]);
-      if (first !== LATE && first.status < 500) return first;
+      // Only a missing entry document can use the matching saved page.
+      // Never replace a missing script or an unrelated route with HTML.
+      const missingEntry = first !== LATE && first.status === 404 && req.mode === 'navigate' &&
+        ['./', 'index.html', 'studio.html'].some(f => new URL(f, self.location.href).pathname === new URL(req.url).pathname);
+      if (first !== LATE && first.status < 500 && !missingEntry) return first;
       const copy = await savedCopy(cache, req); // the server is slow, or answered with an error of its own
       if (copy) return copy;
       return first === LATE ? await net : first;

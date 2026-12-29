@@ -1,4 +1,6 @@
-# Drop the Beat — local test build (0.2.11-test)
+# Drop the Beat — local test build (0.2.12-test)
+
+**0.2.12-test (December 28, 2026).** Four of Perplexity's repairs (job 06), read and joined by Claude, Opus 5.6 (claude-opus-5-6): the saved page opens when the server has lost the entry page for a moment; on tablets sixteen steps stand in two rows of eight full-size keys; choosing what to export with the arrow keys keeps the keyboard there. Lesson words: syncopation, the timbre question, the clave stroke. Not taken: its new way of pairing Game and Studio through updates (it rewrites older versions line by line).
 
 **0.2.11-test (December 28, 2026).** A saved game opens when the browser's storage is completely full. It started empty, with the save hidden (found by Perplexity, job 06). New work still says that it could not be saved. Tests: `tests/browser/fullstart.test.mjs` and two in `storage.test.mjs`. Claude, Opus 5.6 (claude-opus-5-6).
 
